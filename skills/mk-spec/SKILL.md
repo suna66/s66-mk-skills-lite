@@ -20,25 +20,25 @@ Turn a user request into a concise, actionable **request ticket**—the local eq
 Default path: `docs/spec/<ascii-kebab-slug>.md` (use `YYYY-MM-DD-<slug>.md` only if needed to avoid collisions). Read existing ticket files before updating.
 
 ```markdown
-# <変更タイトル>
+# <Change Title>
 
-- target_design: # mk-design 実行時に記入（例: docs/design/auth.md#mfa）
-- target_qa:     # 任意（例: docs/qa/auth.md）
+- target_design: # filled in during mk-design (e.g., docs/design/auth.md#mfa)
+- target_qa:     # optional (e.g., docs/qa/auth.md)
 
 ## Goal / Why
-<解決したい課題・背景・期待する結果>
+<problem, context, and expected outcome>
 
 ## Scope
-- <今回の変更に含めること>
+- <included in this change>
 
 ## Out of Scope
-- <今回はやらないこと>
+- <excluded from this change>
 
 ## Acceptance Criteria
-- [ ] <検証可能な受け入れ条件（正常系・重要な異常系/境界値）>
+- [ ] <verifiable acceptance criterion (happy path, key failure/boundary cases)>
 
 ## Open Questions
-- [ ] [高|中|低] <未決定事項>（選択肢: ... / 推奨: ... / 影響: ...）
+- [ ] [High|Medium|Low] <open decision> (options: ... / recommendation: ... / impact: ...)
 ```
 
 ## Readiness gate (Level 0–3)
@@ -47,16 +47,16 @@ Select the highest level whose mandatory conditions all hold (never use numeric 
 
 | Level | Mandatory conditions |
 | :--- | :--- |
-| **Level 0: 要求の把握が不足** | Any Level 1 condition is missing (state what is missing). |
-| **Level 1: 要求整理済み** | Goal/purpose and outcome are clear; primary actor and core capability are identifiable; unknowns are recorded under `## Open Questions`. |
-| **Level 2: 振る舞い定義済み** | All Level 1 + clear `Scope` / `Out of Scope`; main normal and key failure/alternate flows are observable; checkable `Acceptance Criteria` exist for main behavior. |
-| **Level 3: 設計着手可能** | All Level 2 + zero unresolved **`[高]`** questions blocking architecture/interfaces/data integrity/security/primary behavior; AC cover normal, boundary, and failure cases; no material contradictions; remaining `[中]`/`[低]` questions have assumptions/owners and do not block design. |
+| **Level 0: Insufficient** | Any Level 1 condition is missing (state what is missing). |
+| **Level 1: Framed** | Goal/purpose and outcome are clear; primary actor and core capability are identifiable; unknowns are recorded under `## Open Questions`. |
+| **Level 2: Behavior defined** | All Level 1 + clear `Scope` / `Out of Scope`; main normal and key failure/alternate flows are observable; checkable `Acceptance Criteria` exist for main behavior. |
+| **Level 3: Ready for design** | All Level 2 + zero unresolved **`[High]`** questions blocking architecture/interfaces/data integrity/security/primary behavior; AC cover normal, boundary, and failure cases; no material contradictions; remaining `[Medium]`/`[Low]` questions have assumptions/owners and do not block design. |
 
-Always report in the final response: `判定` (`Level 0`–`3`), `根拠`, `未達条件` (`なし` at Level 3), `設計着手` (`可能` only at Level 3; else `保留`), and up to 5 top blockers. Checking `[x]` never auto-promotes without verifying ticket consistency.
+Always report in the final response (localized to the configured language): `Readiness` (`Level 0`–`3`), `Basis`, `Unmet conditions` (`none` at Level 3), `Ready for design` (`Yes` only at Level 3; else `Hold`), and up to 5 top blockers. Checking `[x]` never auto-promotes without verifying ticket consistency.
 
 ## Workflow
 
 1. **Understand the request:** Extract goal, actors, constraints, scope, out-of-scope, and ambiguities. Check `docs/design/` only as read-only context when modifying an existing feature.
 2. **Draft the ticket:** Fill the minimal template above. Separate confirmed facts from proposals/questions.
-3. **Clarify high-impact blockers:** Ask concise, decision-oriented questions for anything blocking design or safety (`[高]`). Update the ticket as answers arrive.
+3. **Clarify high-impact blockers:** Ask concise, decision-oriented questions for anything blocking design or safety (`[High]`). Update the ticket as answers arrive.
 4. **Assess Level & handoff:** Evaluate the Level 0–3 gate above. Recommend proceeding to `mk-design` (after user confirmation) only at Level 3. If the change does not affect external behavior/API/DB/state transitions, recommend skipping directly to `mk-implement`.

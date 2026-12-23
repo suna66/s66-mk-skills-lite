@@ -4,8 +4,9 @@
 Checks:
 1. `.runner/` is ignored in `.gitignore`
 2. Open tickets under `docs/spec/*.md` (reminder + `target_design` path exists)
-3. `source_design` paths referenced in `docs/qa/*.md` exist
-4. Disallowed legacy/bloat directories are empty or absent
+3. Temporary bootstrap staging under `docs/reverse/` (reminder to delete after promotion)
+4. `source_design` paths referenced in `docs/qa/*.md` exist
+5. Disallowed legacy/bloat directories are empty or absent
 """
 
 from __future__ import annotations
@@ -119,6 +120,16 @@ def check_qa(root: Path) -> list[str]:
     return findings
 
 
+def check_reverse_dir(root: Path) -> list[str]:
+    reverse_dir = root / "docs" / "reverse"
+    if reverse_dir.is_dir() and any(reverse_dir.iterdir()):
+        return [
+            "INFO: Temporary bootstrap directory remains: docs/reverse/ "
+            "(delete after promoting approved drafts to docs/design/)."
+        ]
+    return []
+
+
 def check_disallowed_dirs(root: Path) -> list[str]:
     findings: list[str] = []
     for rel_dir in DISALLOWED_DIRS:
@@ -141,6 +152,7 @@ def main() -> int:
     findings = [
         *check_gitignore(root),
         *check_specs(root),
+        *check_reverse_dir(root),
         *check_qa(root),
         *check_disallowed_dirs(root),
     ]

@@ -24,25 +24,25 @@ Update `docs/design/`—the **only persistent specification/design SSOT**. Sourc
 Suggested section layout for `<feature>.md`:
 
 ```markdown
-# <feature>（<日本語名>）
+# <feature> (<display name>)
 
 ## Scope / Responsibility
-<責務と境界>
+<responsibilities and boundaries>
 
 ## External Contract / Behavior
-<API/DB契約・画面遷移・状態遷移・権限・エラー仕様>
+<API/DB contracts, screen/state transitions, permissions, error behavior>
 
 ## Acceptance Criteria
-- AC-01: <検証可能な受け入れ条件>
+- AC-01: <verifiable acceptance criterion>
 
 ## Decisions
-- YYYY-MM-DD: <重要な判断理由・却下案（1〜3行）>
+- YYYY-MM-DD: <key rationale and rejected alternatives (1–3 lines)>
 ```
 
 ## Workflow
 
-1. **Read inputs:** Read the active request ticket (`docs/spec/<slug>.md` or external Issue) and affected `docs/design/*.md`.
+1. **Read inputs:** Read the active request ticket (`docs/spec/<slug>.md` or external Issue)—or `docs/reverse/` drafts when bootstrapping an undocumented repo—and affected `docs/design/*.md`.
 2. **Propose updates (approval gate):** Present the proposed changes to `docs/design/`, affected contracts/AC, any rejected options to record in `## Decisions`, and open choices. **Wait for user approval before editing authoritative `docs/design/` files.**
-3. **Update SSOT:** After approval, overwrite affected sections in `docs/design/<feature>.md` (and `overview.md` if boundaries changed) so the document always reflects the latest state. When a prior `## Decisions` entry is superseded, update or replace it (Git history keeps the record). Absorb all AC from the request ticket.
-4. **Annotate ticket:** Add/update `target_design` (e.g., `docs/design/auth.md#mfa`) in `docs/spec/<slug>.md`. Leave the ticket in place for `mk-qa` / `mk-implement` / `mk-review`.
+3. **Update SSOT:** After approval, overwrite affected sections in `docs/design/<feature>.md` (and `overview.md` if boundaries changed) so the document always reflects the latest state. When a prior `## Decisions` entry is superseded, update or replace it (Git history keeps the record). Absorb all AC from the request ticket (or approved `docs/reverse/` drafts).
+4. **Annotate ticket / cleanup reminder:** If an active `docs/spec/<slug>.md` exists, add/update `target_design:` (e.g., `docs/design/auth.md#mfa`) and leave the ticket in place for `mk-qa` / `mk-implement` / `mk-review`. If promoting from `docs/reverse/`, remind the user to approve deleting `docs/reverse/` once promotion is complete.
 5. **Handoff:** Summarize updated files, AC IDs, and key decisions. Suggest `mk-qa` if E2E/manual verification is needed; otherwise suggest `mk-implement`.

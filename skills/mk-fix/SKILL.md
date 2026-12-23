@@ -12,6 +12,7 @@ Localized defects with an obvious root cause and no spec/design impact should go
 
 ## Boundaries & approval gate
 
+- Follow the language setting in `AGENTS.md` (`## Language`) or explicit user instructions (default: English).
 - **Read-only until approved:** Never edit app code, tests, `docs/design/`, or `docs/spec/` during investigation/planning.
 - **Mandatory approval gate:** Even if asked to "fix it", present the root-cause evidence, impact, and minimal fix plan first, and wait for **explicit subsequent approval** before handing off to `mk-implement`.
 - Separate **observed facts**, **hypotheses**, and **confirmed causes**. Never present guesses as proven, and never claim a reproduction ran unless you observed it.

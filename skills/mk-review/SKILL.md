@@ -10,6 +10,7 @@ Perform an independent, evidence-based review of bounded code changes. **Output 
 
 ## Read-only contract
 
+- Follow the language setting in `AGENTS.md` (`## Language`) or explicit user instructions (default: English).
 - **Zero edits:** Never modify source code, tests, `docs/design/`, `docs/spec/`, `docs/qa/`, or Git state.
 - **No side effects:** Never stage, commit, install dependencies, call network services, or execute app code/tests by default (recommend dynamic checks when needed).
 - **Evidence first:** Cite concrete `path:line` or `docs/design/` section, trigger, expected vs actual behavior, impact, and minimal fix. Distinguish confirmed defects from plausible risks and questions.
