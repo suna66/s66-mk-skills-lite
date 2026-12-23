@@ -14,4 +14,4 @@ globs:
 - In Swift Concurrency, use structured concurrency (`async let`, `withTaskGroup`), mark UI-bound types/methods `@MainActor`, keep types `Sendable`-safe across actor boundaries, and avoid blocking threads inside `async` functions.
 - Prevent retain cycles in escaping closures with `[weak self]` (or explicit value capture) where ownership is cyclic, and never store secrets, tokens, or PII in `UserDefaults`, logs, or hardcoded literals.
 - Validate untrusted input and decoded payloads (`Decodable`) at API/persistence boundaries; keep access control minimal (`private` / `fileprivate` / `internal` by default).
-- Prefer check-only local validation (e.g., `swift test`, `swift build`, configured lint checks) within authorized scopes; do not trigger unapproved package fetches or repo-wide auto-formatting.
+- Use check-only validation (e.g., `swift test`, `swift build`, configured lint checks) without triggering unapproved SwiftPM package fetches.

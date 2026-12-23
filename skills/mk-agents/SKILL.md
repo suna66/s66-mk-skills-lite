@@ -13,7 +13,7 @@ Create or refine a concise `<project-root>/AGENTS.md` containing **only**:
 4. Language settings (`## Language`: conversation language and doc language; default is English)
 5. Non-secret QA/test-environment assumptions when `mk-tester` is used (base URL convention, disposable env policy, auth method—never real credentials)
 
-**Strict exclusions:** Never put app specifications, business logic, API/DB/UI details, secrets, PII, or volatile ticket filenames (`docs/spec/*.md`) into `AGENTS.md`. Do not modify application code.
+**Strict exclusions:** Never put app specifications, business logic, API/DB/UI details, secrets, PII, or volatile ticket filenames (`docs/spec/*.md`) into `AGENTS.md`. Do not modify application code or run `git commit`/`push` without explicit user authorization.
 
 ## Language & evidence
 
@@ -23,11 +23,11 @@ Create or refine a concise `<project-root>/AGENTS.md` containing **only**:
 
 ## Workflow
 
-1. **Inspect:** Read existing `AGENTS.md`, `README.md` (purpose/stack/commands only), manifests, test/lint/build configs, CI files, top-level layout, active agent rule files, and `.gitignore`. Skip `docs/spec/`, `docs/design/`, `.env`, secrets, and generated/vendor directories.
+1. **Inspect:** Read existing `AGENTS.md`, `README.md` (purpose/stack/commands only), manifests, test/lint/build configs, CI files, top-level layout, active agent rule files, and `.gitignore`. Skip `docs/spec/`, `docs/design/`, `docs/qa/`, `docs/reverse/`, `.env`, secrets, and generated/vendor directories.
 2. **Check `.gitignore`:** Confirm `.runner/` is ignored. If missing, propose adding `/.runner/` (edit only after user confirmation).
 3. **Confirm language preferences:** If `## Language` is not yet defined in `AGENTS.md`, ask the user which language to use for:
    - **Conversation** (chat responses; default: English)
-   - **Docs / artifacts** (`AGENTS.md`, `docs/spec/`, `docs/design/`, `docs/qa/`; default: English)
+   - **Docs / artifacts** (`AGENTS.md`, `docs/spec/`, `docs/design/`, `docs/qa/`, `docs/reverse/`; default: English)
    Record the confirmed choices concisely under `## Language` in `AGENTS.md`.
 4. **Draft / edit:** Keep `AGENTS.md` short and free of rules already enforced by installed rule files. Ask up to 5 high-impact questions if ambiguities affect commands or safety. Note if the project explicitly opts into `docs/spec/archive/` instead of deleting completed specs.
 5. **Verify & report:** Confirm zero specs, secrets, or volatile filenames; report verified vs unverified commands, changes made, and open questions in the configured conversation language.

@@ -19,7 +19,7 @@ Reverse-engineer **current implementation** into concise, evidence-backed drafts
 ## Modes
 
 - `initial` (default when `docs/reverse/` is absent): first pass on an undocumented repo; never silently overwrite existing `docs/reverse/`.
-- `update` (default when `docs/reverse/` already exists): compare prior baseline vs current state and propose incremental updates while preserving human corrections and IDs.
+- `update` (default when `docs/reverse/` already exists): compare prior baseline vs current state and apply incremental updates while preserving human corrections and IDs; when a manually edited section has unclear boundaries or conflicts, propose a diff in chat for approval instead of overwriting.
 - `handoff`: summarize existing `docs/reverse/` drafts for `mk-design` (and optionally `mk-agents` / `mk-qa`) without promoting them directly.
 
 ## Workflow

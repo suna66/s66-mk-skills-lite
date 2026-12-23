@@ -38,9 +38,9 @@ uv run --project tools/rule-gen tools/rule-gen/generate-rules.py -o ../another-p
 uv run --project tools/rule-gen tools/rule-gen/generate-rules.py -o ../another-project --with-skills --check
 ```
 
-このリポジトリの `skills/` 直下で `SKILL.md` を持つスキルを、付属ファイルごと `.github/skills/<スキル名>/` と `.agents/skills/<スキル名>/` にコピーします（Pythonのキャッシュは除外）。既存の同一ファイルはそのまま、内容が異なるファイルは強制上書きします。追加ファイルはコピーしますが、コピー先の余剰ファイルは削除しません。
+このリポジトリの `skills/` 直下で `SKILL.md` を持つスキルを、付属ファイルごと `.github/skills/<スキル名>/` と `.agents/skills/<スキル名>/`（`--with-claude` 併用時は `.claude/skills/<スキル名>/` も）にコピーします（Pythonのキャッシュは除外）。既存の同一ファイルはそのまま、内容が異なるファイルは強制上書きします。追加ファイルはコピーしますが、コピー先の余剰ファイルは削除しません。
 
-`--dry-run` と `--check` は、ルールとスキルの両方が対象です。作成または上書きが必要なファイルがあれば `--check` は1、入力エラー等があれば2を返します。`--with-skills` を指定しなければ、従来どおりルールのみを処理します。Antigravity のルール出力先 `.agents/rules/` は変わりません。`--with-claude` を付けると `.claude/rules/<名前>.md` も生成します。
+`--dry-run` と `--check` は、ルールとスキルの両方が対象です。作成または上書きが必要なファイルがあれば `--check` は1、入力エラー等があれば2を返します。`--with-skills` を指定しなければ、従来どおりルールのみを処理します。Antigravity のルール出力先 `.agents/rules/` は変わりません。`--with-claude` を付けると `.claude/rules/<名前>.md` も生成し、`--with-skills` と併用すると `.claude/skills/<スキル名>/` にもコピーします。
 
 ## 原本の書式
 

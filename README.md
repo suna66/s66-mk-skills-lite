@@ -89,7 +89,7 @@ uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my
 uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my-project" --with-skills
 ```
 
-Pass `--with-claude` to also generate `.claude/rules/`. If `.github/` and `.agents/` are already generated in this repository, use `tools/copy-skills` to copy them to another project.
+Pass `--with-claude` to also generate `.claude/rules/` (and copy skills to `.claude/skills/` when combined with `--with-skills`). If `.github/` and `.agents/` are already generated in this repository, use `tools/copy-skills` to copy them to another project.
 
 ### Install individual skills
 

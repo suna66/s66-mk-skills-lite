@@ -22,4 +22,4 @@ globs:
 - Follow the project's error-handling convention consistently (exceptions vs `std::expected`/status codes or `-fno-exceptions`); never swallow exceptions with empty `catch (...) {}`, and mark destructors and non-throwing move operations `noexcept`.
 - Guard shared mutable state across threads with standard synchronization (`std::mutex`, `std::atomic` with explicit memory ordering); avoid detached threads capturing stack or local state.
 - Validate external inputs, sizes, and narrowing conversions at boundaries, and never pass untrusted input as a format string (`printf`/`std::vformat`).
-- Prefer check-only local validation using the project's existing toolchain (`clang-format --dry-run --Werror`, `clang-tidy`, build/CTest, and ASan/UBSan/TSan when configured) within authorized scopes without triggering unapproved dependency fetches.
+- Use check-only toolchain validation (`clang-format --dry-run --Werror`, `clang-tidy`, build/CTest, and ASan/UBSan/TSan when configured).

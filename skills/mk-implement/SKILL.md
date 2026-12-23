@@ -1,7 +1,7 @@
 ---
 name: mk-implement
 description: >-
-  Implement changes as source code (detailed design) and automated tests from docs/spec/<slug>.md and docs/design/<feature>.md, with TDD and strict Git/safety approvals (実装, 詳細設計と実装, 機能実装, 局所バグ修正).
+  Implement changes as source code (detailed design) and automated tests from docs/spec/<slug>.md and docs/design/<feature>.md, with TDD and strict Git/safety approvals. Use mk-fix first for unclear or hard-to-reproduce bugs (実装, 詳細設計と実装, 機能実装, 局所バグ修正).
 ---
 
 # mk-implement (mk-devteam-lite)
@@ -18,7 +18,7 @@ Implement changes using the active request ticket (`docs/spec/<slug>.md`, or ext
 - For large changes, present target files, approach, compatibility impact, and risks for **approval before editing**.
 - Always pause for destructive operations, data-loss risks, public API/auth/security changes, or conflicts with `docs/design/`. Never silently rewrite `docs/design/`.
 - **Do not `git commit`, `git push`, or run destructive Git commands without explicit user authorization.**
-- Never delete `docs/spec/<slug>.md` yourself unless review is done and the user explicitly approves and asks you to delete it.
+- Never delete `docs/spec/<slug>.md` yourself unless review is done and the user explicitly approves and asks you to delete it (or move it to `docs/spec/archive/` if `AGENTS.md` explicitly forbids deletion).
 
 ## Workflow
 

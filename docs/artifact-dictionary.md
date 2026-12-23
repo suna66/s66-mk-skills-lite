@@ -18,12 +18,12 @@ Canonical reference of paths, ownership, lifecycle, and guardrails across all 9 
 | --- | --- | --- | --- | --- |
 | `mk-agents` | `AGENTS.md` | Updated only when stack/commands/rules change | — | Never edit app code or write specs/volatile paths into `AGENTS.md`. |
 | `mk-spec` | `docs/spec/<slug>.md` (or external Issue) | Open until implementation & review complete; then **deleted** | — | Never edit `docs/design/`, `docs/qa/`, or source code. |
-| `mk-design` | `docs/design/overview.md`, `docs/design/<feature>.md` | Always overwritten to latest (history in Git) | `AC-01` | Never write types/pseudocode/code or delete `docs/spec/` before implementation completes. May fill in / update `target_design:` in active `docs/spec/<slug>.md`. |
+| `mk-design` | `docs/design/overview.md`, `docs/design/<feature>.md` | Always overwritten to latest (history in Git) | `AC-01` | Never write types/pseudocode/code or delete `docs/spec/` or `docs/reverse/`. May fill in / update `target_design:` in active `docs/spec/<slug>.md`. |
 | `mk-implement` | Source code & automated tests | Always current (history in Git) | Refs `AC-*`, `QA-*` | Never commit/push without explicit approval or silently alter `docs/design/`. |
 | `mk-qa` *(optional)* | `docs/qa/<feature>.md` | Table format (1 row = 1 case); always current | `QA-01` | Read-only toward code/design. May fill in / update `target_qa:` in active `docs/spec/<slug>.md`. Never execute tests or write test code. |
-| `mk-tester` *(optional)* | Chat/PR summary + `.runner/<run-id>/` (gitignored) | Ephemeral | `<run-id>` (UTC timestamp) | Never edit source, tests, design, spec, or `docs/qa/`. |
+| `mk-tester` *(optional)* | Chat/PR summary + `.runner/<run-id>/` (gitignored) | Ephemeral | `<run-id>` (UTC timestamp) | Never edit source, tests, design, spec, or `docs/qa/` (may append `/.runner/` to `.gitignore` only after explicit approval). |
 | `mk-review` | Chat/PR comment | Ephemeral | — | Read-only toward all files and Git state. |
-| `mk-fix` *(optional)* | Chat/PR comment | Ephemeral | — | Investigate & plan only; wait for explicit approval before handing off to `mk-implement`. |
+| `mk-fix` *(optional)* | Chat/PR comment | Ephemeral | — | Read-only toward all project files and Git state; wait for explicit approval before handing off to `mk-implement`. |
 | `mk-reverse` *(optional)* | `docs/reverse/` | Temporary bootstrap staging (delete after promoting to `docs/design/` and user approval) | `REV-01`, `Q-01`, `CON-01` | Read-only toward source, tests, `AGENTS.md`, `docs/design/`, `docs/spec/`, and `docs/qa/`. Drafts only—never promotes directly into `docs/design/`. |
 
 ## Standard Workflows

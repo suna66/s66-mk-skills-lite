@@ -189,7 +189,9 @@ def skill_files(directory: Path) -> Iterator[Path]:
             raise RuleError(f"unsupported skill file: {path}")
 
 
-def plan_skill_copies(source_root: Path, output_root: Path) -> list[tuple[str, Path, bytes]]:
+def plan_skill_copies(
+    source_root: Path, output_root: Path, *, with_claude: bool = False
+) -> list[tuple[str, Path, bytes]]:
     source = source_root / 'skills'
     status = path_status(source)
     if status is None or not stat.S_ISDIR(status.st_mode):
@@ -197,6 +199,7 @@ def plan_skill_copies(source_root: Path, output_root: Path) -> list[tuple[str, P
     if output_root.is_relative_to(source):
         raise RuleError(f"output must not be inside the source skills directory: {output_root}")
 
+    targets = SKILL_TARGETS + ((Path('.claude/skills'),) if with_claude else ())
     actions: list[tuple[str, Path, bytes]] = []
     checked_directories = {output_root}
     found_bundle = False
@@ -212,7 +215,7 @@ def plan_skill_copies(source_root: Path, output_root: Path) -> list[tuple[str, P
         found_bundle = True
         for path in skill_files(bundle):
             content = path.read_bytes()
-            for target in SKILL_TARGETS:
+            for target in targets:
                 relative = target / path.relative_to(source)
                 for parent in reversed(relative.parents):
                     directory = output_root / parent
@@ -240,8 +243,8 @@ def run() -> int:
     parser.add_argument('-o', '--output', type=Path, default=Path.cwd(), help='Output project root (default: current working directory)')
     parser.add_argument('--dry-run', action='store_true', help='Preview actions without modifying files')
     parser.add_argument('--check', action='store_true', help='Return nonzero when generated files are out of date; do not modify files')
-    parser.add_argument('--with-skills', action='store_true', help='Also copy skill bundles to .github/skills and .agents/skills (overwriting existing files)')
-    parser.add_argument('--with-claude', action='store_true', help='Also generate Claude Code rules under .claude/rules/*.md')
+    parser.add_argument('--with-skills', action='store_true', help='Also copy skill bundles to .github/skills and .agents/skills (plus .claude/skills with --with-claude; overwrites existing files)')
+    parser.add_argument('--with-claude', action='store_true', help='Also generate Claude Code rules under .claude/rules/*.md (and copy skills to .claude/skills/ when combined with --with-skills)')
     parser.add_argument('--verbose', action='store_true')
     args = parser.parse_args()
     if args.dry_run and args.check:
@@ -262,7 +265,7 @@ def run() -> int:
             if relative not in desired and is_managed_rule(content):
                 actions.append(('DELETE', relative, None))
         if args.with_skills:
-            actions.extend(plan_skill_copies(source_root, output_root))
+            actions.extend(plan_skill_copies(source_root, output_root, with_claude=args.with_claude))
         # Preflight every affected path before writing anything.
         for action, relative, _ in actions:
             path = output_root / relative

@@ -15,4 +15,4 @@ globs:
 - For coroutines, use structured concurrency (`coroutineScope`, `supervisorScope`, or injected scopes); avoid `GlobalScope` and blocking calls (`runBlocking`, `Thread.sleep`, blocking I/O) on main or shared coroutine dispatchers.
 - Never swallow `CancellationException` in generic `catch (e: Exception)` blocks; rethrow it or catch specific exception types so coroutine cancellation propagates cleanly.
 - Close resources deterministically with `.use { ... }`, validate untrusted input at API/serialization boundaries, and keep visibility minimal (`private` / `internal` by default).
-- Prefer check-only local validation (e.g., `./gradlew check` / `ktlintCheck` / `detekt` / test tasks) within authorized scopes; do not trigger unapproved dependency downloads or repo-wide auto-formatting.
+- Use check-only validation (e.g., `./gradlew check`, `ktlintCheck`, `detekt`, test tasks) without triggering unapproved Gradle dependency downloads.
