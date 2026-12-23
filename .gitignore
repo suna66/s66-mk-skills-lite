@@ -1,0 +1,17 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Generated agent files (when running rule-gen inside this repo)
+.github/
+.agents/
+.claude/
+
+# Local mk-tester artifacts
+/.runner/
+
+# Editor / OS
+.DS_Store
+Thumbs.db

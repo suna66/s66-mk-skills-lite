@@ -1,0 +1,15 @@
+---
+description: Scope control, artifact ownership, and safe change management
+activation: always
+---
+
+# Change Management Rules
+
+- Before editing, identify the requested behavior, affected modules, compatibility constraints, and acceptance criteria.
+- Prefer the smallest correct change that satisfies the request; avoid opportunistic refactors, extra files, or unrelated formatting sweeps.
+- Keep artifact ownership clear: do not silently rewrite `docs/design/` or `docs/qa/` during implementation; escalate material conflicts to their owning workflow. `docs/spec/<slug>.md` is an ephemeral request ticket (deleted on completion).
+- Do not modify generated files, lockfiles, dependency versions, CI permissions, database schemas, or security controls incidentally; explain impact and obtain required approval first.
+- For changes affecting public APIs, persistence formats, authentication/authorization, infrastructure, or deployment, state impact, compatibility, and rollback considerations before editing.
+- Preserve unrelated user edits and uncommitted work; never overwrite, reset, or discard them without explicit authorization.
+- Track newly discovered unrelated requirements or defects separately rather than expanding the current change scope.
+- After edits, inspect the diff and report changed files, verification performed (and skipped), unresolved issues, and follow-up candidates concisely.

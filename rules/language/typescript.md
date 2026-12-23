@@ -1,0 +1,23 @@
+---
+description: TypeScript coding standards and type-safety guardrails
+activation: glob
+globs:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.mts"
+  - "**/*.cts"
+---
+
+# TypeScript Rules
+
+- Follow the repository's existing formatter, linter, and `tsconfig.json` settings (e.g., Prettier/Biome/ESLint) rather than imposing conflicting indentation or style rules.
+- Avoid `any`; use `unknown` and narrow with type guards or runtime schema validation at trust boundaries (API responses, JSON parsing, storage, IPC).
+- Keep `strict: true` semantics intact and handle `undefined` safely for indexed access (`noUncheckedIndexedAccess` style) and optional fields.
+- Prefer explicit return types on exported functions and public interfaces; use discriminated unions, `readonly` properties, and `as const` where they prevent invalid states.
+- Avoid non-null assertions (`!`) and unsafe casts (`as unknown as T`) unless the invariant is documented and locally enforced.
+- For HTTP/fetch calls, encode dynamic URL segments (`encodeURIComponent`), enforce timeouts (`AbortSignal.timeout` / controller), check `response.ok`, and validate parsed JSON before treating it as a domain type.
+- Handle `catch (error: unknown)` explicitly: narrow `error instanceof Error` without silently swallowing non-`Error` values; propagate or wrap failures with context.
+- Use `node:` specifiers for Node.js built-in modules (`node:fs`, `node:path`) when targeting Node.js.
+- Prefer `async`/`await`, avoid floating promises, and use `Promise.all` / `Promise.allSettled` intentionally for independent concurrent work.
+- Avoid `var` and `==`/`!=`; prefer `const`, `===`/`!==`, and named exports unless the framework requires default exports.
+- Run configured check-only validation (`tsc --noEmit`, ESLint/Biome check, unit tests) within authorized scope; do not run repo-wide auto-formatting or weaken lint/type rules to pass checks.

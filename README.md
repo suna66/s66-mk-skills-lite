@@ -1,0 +1,134 @@
+# MK Dev Team Lite
+
+**Your AI-Powered Software Development Team (Lite)**
+
+**Not just AI coding. A structured AI software development team.**
+
+`mk-devteam-lite` is a collection of **8 specialized Agent Skills and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, and bug investigation, each skill has a focused responsibility.
+
+Built with **MK Skills**, following the [Agent Skills specification](https://agentskills.io/). Designed for **GitHub Copilot**, **Antigravity**, and **Claude Code**. Skills define workflows; rules define coding conventions and constraints. You can adopt either independently.
+
+**Lightweight 8-skill workflow and coding rules for AI-assisted software development**
+
+`mk-devteam-lite` is a standalone, lean workflow built around three principles: **one source of truth**, **low token overhead**, and **zero stale documents**. It works out of the box with local Git alone—no external Issue tracker required.
+
+## Core concepts
+
+- **Single source of truth (SSOT):** `docs/design/<feature>.md` holds external behavior, API/DB contracts, state transitions, permissions, acceptance criteria (`AC-*`), and brief `## Decisions` notes. No type definitions or pseudocode.
+- **Ephemeral request tickets:** `docs/spec/<slug>.md` acts as a local Issue ticket from request through implementation and review. Delete it once approved and complete (**files in `docs/spec/` = open work**). If your project uses external Issues, use the Issue body instead—never maintain both.
+- **Source code is the detailed design:** Module structure, types, algorithms, error handling, and automated tests live in code.
+- **Read-only boundaries & safety gates:** `mk-qa`, `mk-tester`, and `mk-review` never modify source code or authoritative docs. Destructive actions, production execution, unapproved `git commit`/`push`, and secret exposure are prohibited.
+
+## Skills (8)
+
+The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-review`**.
+
+| Skill | Usage | Role | Main output |
+| --- | --- | --- | --- |
+| [`mk-agents`](skills/mk-agents/SKILL.md) | Setup / changes | Document conventions, commands, and `.runner/` gitignore check | `AGENTS.md` |
+| [`mk-spec`](skills/mk-spec/SKILL.md) | **Core** | Draft/refine request tickets and open questions | `docs/spec/<slug>.md` (or external Issue) |
+| [`mk-design`](skills/mk-design/SKILL.md) | **Core** | Update the single SSOT (`docs/design/*.md`, AC, `## Decisions`) | `docs/design/*.md` |
+| [`mk-implement`](skills/mk-implement/SKILL.md) | **Core** | Implement code (detailed design) and automated tests with TDD | Source code & tests |
+| [`mk-review`](skills/mk-review/SKILL.md) | **Core** | Review `git diff` against `spec` / `design` (read-only) | Chat / PR comment |
+| [`mk-qa`](skills/mk-qa/SKILL.md) | Optional | Design table-format E2E / manual QA cases before coding | `docs/qa/<feature>.md` |
+| [`mk-tester`](skills/mk-tester/SKILL.md) | Optional | Run `docs/qa/` cases against live Web UI / HTTP APIs | Summary (chat) + `.runner/` |
+| [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
+
+## Standard workflows
+
+### Route A: Medium changes (features / spec changes)
+
+```text
+mk-spec → [confirm] → mk-design → [confirm] → (mk-qa) → mk-implement → (mk-tester) → mk-review → [approve] → delete spec
+```
+
+### Route B: Small changes (localized fixes / refactoring)
+
+```text
+mk-implement → mk-review
+```
+
+### Route C: Bug fixes
+
+- Clear, localized defect: Route B (`mk-implement` directly)
+- Unclear or hard-to-reproduce defect: `mk-fix` → [approve] → `mk-implement` → (`mk-tester`) → `mk-review`
+
+## Target project layout
+
+```text
+<project-root>/
+├── AGENTS.md                 # Conventions, commands, and safety rules only (no specs or volatile paths)
+├── .runner/                  # (gitignored) Raw logs and screenshots from mk-tester
+└── docs/
+    ├── design/               # [SSOT] External spec, contracts, AC, and ## Decisions
+    │   ├── overview.md
+    │   └── <feature>.md
+    ├── spec/                 # [Ephemeral] Open request tickets (deleted on completion)
+    │   └── <slug>.md
+    └── qa/                   # [Optional] E2E / manual cases (1 row = 1 case)
+        └── <feature>.md
+```
+
+Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `docs/qa/executions/`, `docs/review/`, `docs/issues/`, and heavy numbering schemes.
+
+## Installation
+
+### Install rules and skills together
+
+Use `tools/rule-gen` (Python 3.11+, `uv`) to generate coding rules from `rules/` and copy all 8 skills into `.github/` and `.agents/` of a target project:
+
+```sh
+uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my-project" --with-skills --dry-run
+uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my-project" --with-skills
+```
+
+Pass `--with-claude` to also generate `.claude/rules/`. If `.github/` and `.agents/` are already generated in this repository, use `tools/copy-skills` to copy them to another project.
+
+### Install individual skills
+
+Copy each selected skill folder into your agent's skills directory:
+
+| Agent | Project path |
+| --- | --- |
+| GitHub Copilot | `.github/skills/<skill-name>/` |
+| Antigravity | `.agents/skills/<skill-name>/` |
+| Claude Code | `.claude/skills/<skill-name>/` |
+
+```sh
+# Bash example: copy all skills into .github/skills/
+mkdir -p .github/skills
+cp -R /path/to/mk-team-lite/skills/* .github/skills/
+```
+
+```powershell
+# PowerShell example: copy all skills into .github/skills/
+New-Item -ItemType Directory -Force -Path '.github\skills' | Out-Null
+Copy-Item -Recurse -LiteralPath (Get-ChildItem 'C:\path\to\mk-team-lite\skills' -Directory).FullName -Destination '.github\skills'
+```
+
+## Hygiene check (non-LLM)
+
+Run `scripts/check_hygiene.py` (Python 3.11+, standard library only) to verify:
+
+- `.runner/` is ignored in `.gitignore`
+- Remaining `docs/spec/*.md` tickets and existence of referenced `target_design` / `target_qa` paths
+- Existence of `source_design` paths referenced in `docs/qa/*.md`
+- Disallowed directories (`docs/adr/`, `docs/changes/`, `docs/review/`, `docs/issues/`, `docs/qa/executions/`) are not accumulating files
+
+```sh
+python /path/to/mk-team-lite/scripts/check_hygiene.py --root .
+```
+
+## Repository contents
+
+- `skills/`: The 8 installable skills
+- `rules/`: Source coding rules (`core/` and `language/`)
+- `tools/rule-gen/`: Rule generator (`--with-skills` also copies skills)
+- `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories
+- `tools/refactor-skill/`: Maintainer skill for refining Agent Skills
+- `scripts/check_hygiene.py`: Non-LLM hygiene checker for target projects
+- `docs/artifact-dictionary.md`: Single canonical artifact and boundary dictionary
+
+## License
+
+[MIT](LICENSE)

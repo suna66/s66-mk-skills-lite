@@ -1,0 +1,18 @@
+---
+description: Rust coding standards, ownership, and safety guardrails
+activation: glob
+globs:
+  - "**/*.rs"
+---
+
+# Rust Rules
+
+- Follow `rustfmt` and existing repository `clippy` / workspace lint settings; keep visibility minimal (`pub(crate)` or private by default).
+- Avoid `.unwrap()`, `.expect()`, `panic!()`, `todo!()`, and `unimplemented!()` in production code; propagate recoverable errors with `Result`/`Option` and `?`, following the crate's error-handling convention (e.g., `thiserror` for libraries, `anyhow` for binaries).
+- Avoid `unsafe` unless strictly necessary; isolate each `unsafe` block to the smallest possible scope and document the upheld invariants with a `// SAFETY:` comment.
+- Avoid panic-prone indexing (`slice[i]`, unchecked arithmetic/slicing on untrusted indices); prefer `.get()`, iterators, and checked/saturating arithmetic.
+- Prefer borrowing (`&str`, `&[T]`, `&T`) over unnecessary `.clone()` or owned allocations; accept generic/borrowed inputs where idiomatic.
+- In `async` code, never run blocking I/O or CPU-heavy loops directly on async executor threads, and avoid holding synchronous locks (`std::sync::Mutex`) across `.await` points.
+- Use explicit error/domain types and `match` exhaustiveness so invalid states are unrepresentable; avoid wildcard `_ =>` arms when future enum variants should trigger a compile error.
+- Avoid silent `#[allow(...)]` suppressions; if an override is genuinely needed, scope it narrowly and explain why.
+- Prefer check-only local validation (`cargo fmt --check`, `cargo clippy --all-targets`, `cargo test`) within authorized scopes; respect offline/network approval rules before running commands that fetch crates or advisory databases (such as `cargo audit`).
