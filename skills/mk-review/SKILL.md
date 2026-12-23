@@ -4,7 +4,7 @@ description: >-
   Perform read-only evidence-based review of git diff against docs/spec/ and docs/design/, outputting findings directly to chat or PR comment without editing files (コードレビュー, 差分レビュー, マージ前確認).
 ---
 
-# mk-review (mk-team-lite)
+# mk-review (mk-devteam-lite)
 
 Perform an independent, evidence-based review of bounded code changes. **Output findings in chat or PR comment only—never create `docs/review/` files.**
 

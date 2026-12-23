@@ -4,7 +4,7 @@ description: >-
   Create or update a concise, project-grounded AGENTS.md (conventions, commands, layout, QA environment notes, and .runner/ .gitignore check). Use at project setup or when tech stack/commands change (AGENTS.md作成, 開発規約整理, 環境前提整備).
 ---
 
-# mk-agents (mk-team-lite)
+# mk-agents (mk-devteam-lite)
 
 Create or refine a concise `<project-root>/AGENTS.md` containing **only**:
 1. Project overview and confirmed tech stack (1–3 lines)

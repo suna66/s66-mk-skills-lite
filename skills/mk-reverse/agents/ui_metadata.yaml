@@ -1,0 +1,3 @@
+interface:
+  display_name: "MK Reverse"
+  short_description: "Bootstrap evidence-backed docs/reverse/ drafts to feed mk-design"

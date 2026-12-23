@@ -4,9 +4,9 @@ description: >-
   Draft or refine a lightweight ephemeral request ticket in docs/spec/<slug>.md (or external Issue body) with Goal, Scope, Out of Scope, AC, and open questions. Use for capturing and clarifying feature/change requests (要求整理, 要件メモ作成, 質問洗い出し).
 ---
 
-# mk-spec (mk-team-lite)
+# mk-spec (mk-devteam-lite)
 
-Turn a user request into a concise, actionable **request ticket**—the local equivalent of a Git Issue. In `mk-team-lite`, `docs/spec/` is **not** a permanent SSOT: it stays open only until `mk-design`, `mk-implement`, and `mk-review` finish and the user approves deletion (Git history keeps the record). If the project uses external Issues, output the Issue body instead of creating a duplicate file.
+Turn a user request into a concise, actionable **request ticket**—the local equivalent of a Git Issue. In `mk-devteam-lite`, `docs/spec/` is **not** a permanent SSOT: it stays open only until `mk-design`, `mk-implement`, and `mk-review` finish and the user approves deletion (Git history keeps the record). If the project uses external Issues, output the Issue body instead of creating a duplicate file.
 
 ## Boundaries
 

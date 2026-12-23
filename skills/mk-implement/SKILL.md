@@ -4,7 +4,7 @@ description: >-
   Implement changes as source code (detailed design) and automated tests from docs/spec/<slug>.md and docs/design/<feature>.md, with TDD and strict Git/safety approvals (実装, 詳細設計と実装, 機能実装, 局所バグ修正).
 ---
 
-# mk-implement (mk-team-lite)
+# mk-implement (mk-devteam-lite)
 
 Implement changes using the active request ticket (`docs/spec/<slug>.md`, or external Issue) and the relevant section of `docs/design/<feature>.md` as the contract. **Source code and automated tests are the detailed design.**
 

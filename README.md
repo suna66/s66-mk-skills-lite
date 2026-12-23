@@ -4,11 +4,11 @@
 
 **Not just AI coding. A structured AI software development team.**
 
-`mk-devteam-lite` is a collection of **8 specialized Agent Skills and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, and bug investigation, each skill has a focused responsibility.
+`mk-devteam-lite` is a collection of **9 specialized Agent Skills and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, and reverse engineering, each skill has a focused responsibility.
 
 Built with **MK Skills**, following the [Agent Skills specification](https://agentskills.io/). Designed for **GitHub Copilot**, **Antigravity**, and **Claude Code**. Skills define workflows; rules define coding conventions and constraints. You can adopt either independently.
 
-**Lightweight 8-skill workflow and coding rules for AI-assisted software development**
+**Lightweight 9-skill workflow and coding rules for AI-assisted software development**
 
 `mk-devteam-lite` is a standalone, lean workflow built around three principles: **one source of truth**, **low token overhead**, and **zero stale documents**. It works out of the box with local Git alone—no external Issue tracker required.
 
@@ -19,7 +19,7 @@ Built with **MK Skills**, following the [Agent Skills specification](https://age
 - **Source code is the detailed design:** Module structure, types, algorithms, error handling, and automated tests live in code.
 - **Read-only boundaries & safety gates:** `mk-qa`, `mk-tester`, and `mk-review` never modify source code or authoritative docs. Destructive actions, production execution, unapproved `git commit`/`push`, and secret exposure are prohibited.
 
-## Skills (8)
+## Skills (9)
 
 The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-review`**.
 
@@ -33,6 +33,7 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 | [`mk-qa`](skills/mk-qa/SKILL.md) | Optional | Design table-format E2E / manual QA cases before coding | `docs/qa/<feature>.md` |
 | [`mk-tester`](skills/mk-tester/SKILL.md) | Optional | Run `docs/qa/` cases against live Web UI / HTTP APIs | Summary (chat) + `.runner/` |
 | [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
+| [`mk-reverse`](skills/mk-reverse/SKILL.md) | Optional / Bootstrap | Reverse-engineer undocumented code into `docs/reverse/` drafts to bootstrap `docs/design/` | `docs/reverse/` (temporary) |
 
 ## Standard workflows
 
@@ -52,6 +53,12 @@ mk-implement → mk-review
 
 - Clear, localized defect: Route B (`mk-implement` directly)
 - Unclear or hard-to-reproduce defect: `mk-fix` → [approve] → `mk-implement` → (`mk-tester`) → `mk-review`
+
+### Route D: Bootstrap (no `docs/design/` yet)
+
+```text
+mk-reverse → [confirm] → mk-design (promote into docs/design/) → [approve] → delete docs/reverse/
+```
 
 ## Target project layout
 
@@ -75,7 +82,7 @@ Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `d
 
 ### Install rules and skills together
 
-Use `tools/rule-gen` (Python 3.11+, `uv`) to generate coding rules from `rules/` and copy all 8 skills into `.github/` and `.agents/` of a target project:
+Use `tools/rule-gen` (Python 3.11+, `uv`) to generate coding rules from `rules/` and copy all 9 skills into `.github/` and `.agents/` of a target project:
 
 ```sh
 uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my-project" --with-skills --dry-run
@@ -97,13 +104,13 @@ Copy each selected skill folder into your agent's skills directory:
 ```sh
 # Bash example: copy all skills into .github/skills/
 mkdir -p .github/skills
-cp -R /path/to/mk-team-lite/skills/* .github/skills/
+cp -R /path/to/mk-devteam-lite/skills/* .github/skills/
 ```
 
 ```powershell
 # PowerShell example: copy all skills into .github/skills/
 New-Item -ItemType Directory -Force -Path '.github\skills' | Out-Null
-Copy-Item -Recurse -LiteralPath (Get-ChildItem 'C:\path\to\mk-team-lite\skills' -Directory).FullName -Destination '.github\skills'
+Copy-Item -Recurse -LiteralPath (Get-ChildItem 'C:\path\to\mk-devteam-lite\skills' -Directory).FullName -Destination '.github\skills'
 ```
 
 ## Hygiene check (non-LLM)
@@ -116,12 +123,12 @@ Run `scripts/check_hygiene.py` (Python 3.11+, standard library only) to verify:
 - Disallowed directories (`docs/adr/`, `docs/changes/`, `docs/review/`, `docs/issues/`, `docs/qa/executions/`) are not accumulating files
 
 ```sh
-python /path/to/mk-team-lite/scripts/check_hygiene.py --root .
+python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 ```
 
 ## Repository contents
 
-- `skills/`: The 8 installable skills
+- `skills/`: The 9 installable skills
 - `rules/`: Source coding rules (`core/` and `language/`)
 - `tools/rule-gen/`: Rule generator (`--with-skills` also copies skills)
 - `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories

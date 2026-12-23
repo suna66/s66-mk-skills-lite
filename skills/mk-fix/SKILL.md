@@ -4,7 +4,7 @@ description: >-
   Investigate unclear or hard-to-reproduce bugs, establish evidence-backed root causes, and present a minimal fix plan in chat for approval before any code change. Localized clear-cause bugs go straight to mk-implement (バグ調査, 原因調査, 修正方針).
 ---
 
-# mk-fix (mk-team-lite)
+# mk-fix (mk-devteam-lite)
 
 Investigate unclear, intermittent, or cross-component bugs and propose a minimal, safe fix plan **directly in chat—do not create `docs/issues/` files.**
 

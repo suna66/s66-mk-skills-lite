@@ -4,7 +4,7 @@ description: >-
   Maintain docs/design/ as the single source of truth (external behavior, API/DB contracts, state transitions, permissions, AC, and brief Decisions). Never writes types/pseudocode or code (設計仕様作成, 正本更新, AC転記).
 ---
 
-# mk-design (mk-team-lite)
+# mk-design (mk-devteam-lite)
 
 Update `docs/design/`—the **only persistent specification/design SSOT**. Source code and automated tests own detailed design (module splits, types, algorithms).
 

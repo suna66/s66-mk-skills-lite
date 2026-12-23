@@ -4,7 +4,7 @@ description: >-
   Design lightweight table-format E2E/manual QA cases in docs/qa/<feature>.md from docs/design/ (and active spec scope) before implementation. Never runs tests or writes test code (QAケース作成, テスト観点整理, E2Eケース設計).
 ---
 
-# mk-qa (mk-team-lite)
+# mk-qa (mk-devteam-lite)
 
 Create or update **optional, lightweight** acceptance/regression test cases in `docs/qa/<feature>.md` (1 row = 1 case). Use only when Web UI, HTTP API, or cross-component verification is needed beyond automated unit/integration tests.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lightweight non-LLM hygiene checker for mk-team-lite projects.
+"""Lightweight non-LLM hygiene checker for mk-devteam-lite projects.
 
 Checks:
 1. `.runner/` is ignored in `.gitignore`
@@ -129,7 +129,7 @@ def check_disallowed_dirs(root: Path) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check mk-team-lite repository hygiene.")
+    parser = argparse.ArgumentParser(description="Check mk-devteam-lite repository hygiene.")
     parser.add_argument("--root", default=".", help="Target project root directory.")
     args = parser.parse_args()
 
@@ -146,7 +146,7 @@ def main() -> int:
     ]
 
     if not findings:
-        print("OK: mk-team-lite hygiene checks passed.")
+        print("OK: mk-devteam-lite hygiene checks passed.")
         return 0
 
     for line in findings:
