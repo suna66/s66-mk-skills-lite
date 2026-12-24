@@ -1,6 +1,6 @@
 # mk-devteam-lite Artifact Dictionary
 
-Canonical reference of paths, ownership, lifecycle, and guardrails across all 9 `mk-devteam-lite` skills. Project `AGENTS.md` and explicit user instructions override defaults below.
+Canonical reference of paths, ownership, lifecycle, and guardrails across all 10 `mk-devteam-lite` skills. Project `AGENTS.md` and explicit user instructions override defaults below.
 
 ## Global Rules
 
@@ -25,6 +25,7 @@ Canonical reference of paths, ownership, lifecycle, and guardrails across all 9 
 | `mk-review` | Chat/PR comment | Ephemeral | — | Read-only toward all files and Git state. |
 | `mk-fix` *(optional)* | Chat/PR comment | Ephemeral | — | Read-only toward all project files and Git state; wait for explicit approval before handing off to `mk-implement`. |
 | `mk-reverse` *(optional)* | `docs/reverse/` | Temporary bootstrap staging (delete after promoting to `docs/design/` and user approval) | `REV-01`, `Q-01`, `CON-01` | Read-only toward source, tests, `AGENTS.md`, `docs/design/`, `docs/spec/`, and `docs/qa/`. Drafts only—never promotes directly into `docs/design/`. |
+| `mk-issue` *(optional)* | Chat Markdown or GitHub Issue (via `gh`) | External ticket utility (do not duplicate active `docs/spec/<slug>.md`) | — | Read-only toward all repo files. Create/update remote GitHub Issues only via `gh` after explicit two-phase preview approval. |
 
 ## Standard Workflows
 

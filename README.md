@@ -4,11 +4,11 @@
 
 **Not just AI coding. A structured AI software development team.**
 
-`mk-devteam-lite` is a collection of **9 specialized Agent Skills and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, and reverse engineering, each skill has a focused responsibility.
+`mk-devteam-lite` is a collection of **10 specialized Agent Skills and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, and GitHub Issue formatting, each skill has a focused responsibility.
 
 Built with **MK Skills**, following the [Agent Skills specification](https://agentskills.io/). Designed for **GitHub Copilot**, **Antigravity**, and **Claude Code**. Skills define workflows; rules define coding conventions and constraints. You can adopt either independently.
 
-**Lightweight 9-skill workflow and coding rules for AI-assisted software development**
+**Lightweight 10-skill workflow and coding rules for AI-assisted software development**
 
 `mk-devteam-lite` is a standalone, lean workflow built around three principles: **one source of truth**, **low token overhead**, and **zero stale documents**. It works out of the box with local Git alone—no external Issue tracker required.
 
@@ -19,7 +19,7 @@ Built with **MK Skills**, following the [Agent Skills specification](https://age
 - **Source code is the detailed design:** Module structure, types, algorithms, error handling, and automated tests live in code.
 - **Read-only boundaries & safety gates:** `mk-qa`, `mk-tester`, and `mk-review` never modify source code or authoritative docs. Destructive actions, production execution, unapproved `git commit`/`push`, and secret exposure are prohibited.
 
-## Skills (9)
+## Skills (10)
 
 The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-review`**.
 
@@ -34,6 +34,7 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 | [`mk-tester`](skills/mk-tester/SKILL.md) | Optional | Run `docs/qa/` cases against live Web UI / HTTP APIs | Summary (chat) + `.runner/` |
 | [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
 | [`mk-reverse`](skills/mk-reverse/SKILL.md) | Optional / Bootstrap | Reverse-engineer undocumented code into `docs/reverse/` drafts to bootstrap `docs/design/` | `docs/reverse/` (temporary) |
+| [`mk-issue`](skills/mk-issue/SKILL.md) | Optional / Utility | Format source documents as GitHub Issue drafts (and optionally post via `gh` after approval) | Chat Markdown / GitHub Issue |
 
 ## Standard workflows
 
@@ -78,7 +79,7 @@ Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `d
 
 ### Install rules and skills together
 
-Use `tools/rule-gen` (Python 3.11+, `uv`) to generate coding rules from `rules/` and copy all 9 skills into `.github/` and `.agents/` of a target project:
+Use `tools/rule-gen` (Python 3.11+, `uv`) to generate coding rules from `rules/` and copy all 10 skills into `.github/` and `.agents/` of a target project:
 
 ```sh
 uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my-project" --with-skills --dry-run
@@ -124,7 +125,7 @@ python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 
 ## Repository contents
 
-- `skills/`: The 9 installable skills
+- `skills/`: The 10 installable skills
 - `rules/`: Source coding rules (`core/` and `language/`)
 - `tools/rule-gen/`: Rule generator (`--with-skills` also copies skills)
 - `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories
