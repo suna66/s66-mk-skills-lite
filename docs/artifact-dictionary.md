@@ -28,7 +28,8 @@ Canonical reference of paths, ownership, lifecycle, and guardrails across all 9 
 
 ## Standard Workflows
 
-- **Bootstrap (no `docs/design/` yet):** `mk-reverse` → [human confirm] → `mk-design` (promote into `docs/design/`) → [human approve] → delete `docs/reverse/`
-- **Medium (feature / spec change):** `mk-spec` → [human confirm] → `mk-design` → [human confirm] → (`mk-qa`) → `mk-implement` → (`mk-tester`) → `mk-review` → [human approve] → delete `docs/spec/<slug>.md`
-- **Small (localized refactor / clear fix):** `mk-implement` → `mk-review`
+- **S (Small — localized refactor / clear fix):** `mk-implement` → `mk-review`
+- **M (Medium — existing feature change, no DB/auth/API/infra contract change):** `mk-spec` → [human confirm] → `mk-implement` → `mk-review` → [human approve] → delete `docs/spec/<slug>.md`
+- **L (Large — new feature / DB, auth, API, or infra contract change):** `mk-spec` → [human confirm] → `mk-design` → [human confirm] → (`mk-qa`) → `mk-implement` → (`mk-tester`) → `mk-review` → [human approve] → delete `docs/spec/<slug>.md`
 - **Bug (unclear / hard to reproduce):** `mk-fix` → [human approve] → `mk-implement` → (`mk-tester`) → `mk-review`
+- **Bootstrap (no `docs/design/` yet):** `mk-reverse` → [human confirm] → `mk-design` (promote into `docs/design/`) → [human approve] → delete `docs/reverse/`

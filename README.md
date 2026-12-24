@@ -37,24 +37,20 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 
 ## Standard workflows
 
-### Route A: Medium changes (features / spec changes)
+Pick the lightest route that matches the change size and risk:
 
-```text
-mk-spec → [confirm] → mk-design → [confirm] → (mk-qa) → mk-implement → (mk-tester) → mk-review → [approve] → delete spec
-```
+| Size | Typical change | Route |
+| --- | --- | --- |
+| **S (Small)** | Localized fix, copy tweak, small refactor | `mk-implement` → `mk-review` |
+| **M (Medium)** | Existing feature change without DB/auth/API/infra contract changes | `mk-spec` → [confirm] → `mk-implement` → `mk-review` → [approve] → delete spec |
+| **L (Large)** | New feature or DB/auth/API/infra (e.g., AWS) contract changes | `mk-spec` → [confirm] → `mk-design` → [confirm] → (`mk-qa`) → `mk-implement` → (`mk-tester`) → `mk-review` → [approve] → delete spec |
 
-### Route B: Small changes (localized fixes / refactoring)
+### Bug fixes
 
-```text
-mk-implement → mk-review
-```
-
-### Route C: Bug fixes
-
-- Clear, localized defect: Route B (`mk-implement` directly)
+- Clear, localized defect: Size **S** (`mk-implement` directly)
 - Unclear or hard-to-reproduce defect: `mk-fix` → [approve] → `mk-implement` → (`mk-tester`) → `mk-review`
 
-### Route D: Bootstrap (no `docs/design/` yet)
+### Bootstrap (no `docs/design/` yet)
 
 ```text
 mk-reverse → [confirm] → mk-design (promote into docs/design/) → [approve] → delete docs/reverse/

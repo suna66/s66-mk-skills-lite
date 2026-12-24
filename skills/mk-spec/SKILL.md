@@ -30,7 +30,7 @@ Default path: `docs/spec/<ascii-kebab-slug>.md` (use `YYYY-MM-DD-<slug>.md` only
 <problem, context, and expected outcome>
 
 ## Scope
-- <included in this change>
+- [Must|Could] <included in this change>
 
 ## Out of Scope
 - <excluded from this change>
@@ -60,4 +60,4 @@ Always report in the final response (localized to the configured language): `Rea
 1. **Understand the request:** Extract goal, actors, constraints, scope, out-of-scope, and ambiguities. Check `docs/design/` only as read-only context when modifying an existing feature.
 2. **Draft the ticket:** Fill the minimal template above. Separate confirmed facts from proposals/questions.
 3. **Clarify high-impact blockers:** Ask concise, decision-oriented questions for anything blocking design or safety (`[High]`). Update the ticket as answers arrive.
-4. **Assess Level & handoff:** Evaluate the Level 0–3 gate above. Recommend proceeding (after user confirmation) only at Level 3: route to `mk-design` by default, or directly to `mk-implement` when the change does not affect external behavior, API/DB contracts, permissions, or state transitions.
+4. **Assess Level & handoff:** Evaluate the Level 0–3 gate above. Recommend proceeding (after user confirmation) only at Level 3: route to `mk-design` by default, or directly to `mk-implement` when the change does not affect external behavior, API/DB contracts, permissions, or state transitions. When helpful for stakeholder alignment (or when requested), also provide a short **non-technical confirmation summary** in chat (included / excluded / decisions needed) ready to send to the customer.
