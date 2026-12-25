@@ -4,18 +4,18 @@ Template for a release tracking issue. Preserve the exact intent and order of re
 
 Title: <ENV> Release on <yyyy-mm-dd> (v<x.y.z>)
 
-### Release Notes / Runbook Updates
+## Release Notes / Runbook Updates
 <changes to documentation/runbook, or Needs confirmation>
 
-### Preconditions
+## Preconditions
 - Target environment: <env, e.g., staging / production>
 - Downtime: <Yes (reason) / No / Needs confirmation>
 
-### Release Runbook
+## Release Runbook
 - <link to project release runbook, or Needs confirmation>
 - Escalate / double-check when applicable (e.g., production release, new service, new environment, or new tenant).
 
-### Checklist
+## Checklist
 - [ ] Update API / schema version (if applicable)
 - [ ] Create release PR
 - [ ] Note and update any temporary feature flags / environment overrides (if applicable)

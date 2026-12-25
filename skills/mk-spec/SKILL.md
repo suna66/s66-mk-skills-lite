@@ -1,7 +1,7 @@
 ---
 name: mk-spec
 description: >-
-  Draft or refine a lightweight ephemeral request ticket in docs/spec/<slug>.md (or external Issue body) with Goal, Scope, Out of Scope, AC, and open questions. Use for capturing and clarifying feature/change requests (要求整理, 要件メモ作成, 質問洗い出し).
+  Draft or refine a lightweight ephemeral request ticket in docs/spec/<slug>.md (or external Issue body) with Goal, Scope, Out of Scope, AC, and open questions. Use for capturing and clarifying feature/change requests; use mk-issue to convert/post designated docs as GitHub Issues (要求整理, 要件メモ作成, 質問洗い出し).
 ---
 
 # mk-spec (mk-devteam-lite)

@@ -4,16 +4,16 @@ Template for a task / feature implementation issue.
 
 Title: <concise task title>
 
-#### Related URLs
+## Related URLs
 - <related requirement, design, PR, or Needs confirmation>
 
-#### Goal
+## Goal
 <target outcome based on the source, or Needs confirmation>
 
-#### Motivation
+## Motivation
 <background and reason for the task, or Needs confirmation>
 
-#### Workflow
+## Workflow
 - [ ] Set estimated points / effort (if used)
 - [ ] Record actual points / effort after completion (if used)
 
