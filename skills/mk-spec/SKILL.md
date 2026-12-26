@@ -18,7 +18,7 @@ Turn a user request into a concise, actionable **request ticket**—the local eq
 
 ## Output path & format
 
-Default path: `docs/spec/<ascii-kebab-slug>.md` (use `YYYY-MM-DD-<slug>.md` only if needed to avoid collisions). Read existing ticket files before updating.
+Default path: `docs/spec/<ascii-kebab-slug>.md` (use `YYYY-MM-DD-<slug>.md` only if needed to avoid collisions). Read existing ticket files before updating. When multiple paths are needed in `target_design:` or `target_qa:`, keep them on a single comma-separated line so hygiene checks can parse them.
 
 ```markdown
 # <Change Title>
