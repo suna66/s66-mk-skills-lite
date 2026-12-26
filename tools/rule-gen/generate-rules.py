@@ -190,29 +190,45 @@ def skill_files(directory: Path) -> Iterator[Path]:
 
 
 def plan_skill_copies(
-    source_root: Path, output_root: Path, *, with_claude: bool = False
+    source_root: Path,
+    output_root: Path,
+    *,
+    source_subdir: str = 'skills',
+    selected_names: tuple[str, ...] | None = None,
+    with_claude: bool = False,
 ) -> list[tuple[str, Path, bytes]]:
-    source = source_root / 'skills'
+    source = source_root / source_subdir
     status = path_status(source)
     if status is None or not stat.S_ISDIR(status.st_mode):
-        raise RuleError(f"skills directory not found: {source}")
+        raise RuleError(f"{source_subdir} directory not found: {source}")
     if output_root.is_relative_to(source):
-        raise RuleError(f"output must not be inside the source skills directory: {output_root}")
+        raise RuleError(f"output must not be inside the source {source_subdir} directory: {output_root}")
+
+    selected_set: set[str] | None = None
+    if selected_names is not None:
+        selected_set = set()
+        for raw_name in selected_names:
+            name = raw_name.strip()
+            if not name or '/' in name or '\\' in name or name in {'.', '..'}:
+                raise RuleError(f"invalid optional skill name: {raw_name!r}")
+            selected_set.add(name)
 
     targets = SKILL_TARGETS + ((Path('.claude/skills'),) if with_claude else ())
     actions: list[tuple[str, Path, bytes]] = []
     checked_directories = {output_root}
-    found_bundle = False
+    found_bundles: set[str] = set()
     for bundle in sorted(source.iterdir()):
         status = path_status(bundle)
         if status is None or not stat.S_ISDIR(status.st_mode):
+            continue
+        if selected_set is not None and bundle.name not in selected_set:
             continue
         manifest = path_status(bundle / 'SKILL.md')
         if manifest is None:
             continue
         if not stat.S_ISREG(manifest.st_mode):
             raise RuleError(f"expected a regular skill manifest: {bundle / 'SKILL.md'}")
-        found_bundle = True
+        found_bundles.add(bundle.name)
         for path in skill_files(bundle):
             content = path.read_bytes()
             for target in targets:
@@ -233,7 +249,11 @@ def plan_skill_copies(
                     raise RuleError(f"expected a regular skill file: {destination}")
                 elif destination.read_bytes() != content:
                     actions.append(('UPDATE', relative, content))
-    if not found_bundle:
+    if selected_set is not None:
+        missing = sorted(selected_set - found_bundles)
+        if missing:
+            raise RuleError(f"optional skill(s) with SKILL.md not found under {source}: {', '.join(missing)}")
+    elif not found_bundles:
         raise RuleError(f"no skill bundles with SKILL.md found under {source}")
     return actions
 
@@ -243,8 +263,10 @@ def run() -> int:
     parser.add_argument('-o', '--output', type=Path, default=Path.cwd(), help='Output project root (default: current working directory)')
     parser.add_argument('--dry-run', action='store_true', help='Preview actions without modifying files')
     parser.add_argument('--check', action='store_true', help='Return nonzero when generated files are out of date; do not modify files')
-    parser.add_argument('--with-skills', action='store_true', help='Also copy skill bundles to .github/skills and .agents/skills (plus .claude/skills with --with-claude; overwrites existing files)')
-    parser.add_argument('--with-claude', action='store_true', help='Also generate Claude Code rules under .claude/rules/*.md (and copy skills to .claude/skills/ when combined with --with-skills)')
+    parser.add_argument('--with-skills', action='store_true', help='Also copy workflow skill bundles from skills/ to .github/skills and .agents/skills (plus .claude/skills with --with-claude; overwrites existing files)')
+    parser.add_argument('--with-all', action='store_true', help='Also copy all skill bundles from both skills/ and optional-skills/ to the skill target directories (overwrites existing files)')
+    parser.add_argument('--optional-skill', action='append', default=[], metavar='NAME', help='Copy a specific optional skill bundle from optional-skills/<NAME> (repeatable; overwrites existing files)')
+    parser.add_argument('--with-claude', action='store_true', help='Also generate Claude Code rules under .claude/rules/*.md (and copy selected skills to .claude/skills/ when combined with skill copy flags)')
     parser.add_argument('--verbose', action='store_true')
     args = parser.parse_args()
     if args.dry_run and args.check:
@@ -264,10 +286,30 @@ def run() -> int:
         for relative, content in sorted(existing.items()):
             if relative not in desired and is_managed_rule(content):
                 actions.append(('DELETE', relative, None))
-        if args.with_skills:
-            actions.extend(plan_skill_copies(source_root, output_root, with_claude=args.with_claude))
+        copy_skills_requested = bool(args.with_skills or args.with_all or args.optional_skill)
+        if args.with_skills or args.with_all:
+            actions.extend(
+                plan_skill_copies(
+                    source_root, output_root, source_subdir='skills', with_claude=args.with_claude
+                )
+            )
+        if args.with_all or args.optional_skill:
+            selected = None if args.with_all else tuple(args.optional_skill)
+            actions.extend(
+                plan_skill_copies(
+                    source_root,
+                    output_root,
+                    source_subdir='optional-skills',
+                    selected_names=selected,
+                    with_claude=args.with_claude,
+                )
+            )
         # Preflight every affected path before writing anything.
+        seen_paths: set[Path] = set()
         for action, relative, _ in actions:
+            if relative in seen_paths:
+                raise RuleError(f"conflicting output path planned multiple times: {relative}")
+            seen_paths.add(relative)
             path = output_root / relative
             if path.is_symlink():
                 raise RuleError(f"refusing symlinked output: {path}")
@@ -276,7 +318,7 @@ def run() -> int:
         for action, relative, _ in actions:
             print(f'{action:6} {output_root / relative}')
         if not actions:
-            print('Rules and skills are up to date.' if args.with_skills else 'Rules are up to date.')
+            print('Rules and skills are up to date.' if copy_skills_requested else 'Rules are up to date.')
         if args.check:
             return 1 if actions else 0
         if args.dry_run:
