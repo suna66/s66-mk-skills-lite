@@ -2,11 +2,12 @@
 """Lightweight non-LLM hygiene checker for mk-devteam-lite projects.
 
 Checks:
-1. `.runner/` is ignored in `.gitignore`
-2. Open tickets under `docs/spec/*.md` (reminder + `target_design` path exists)
-3. Temporary bootstrap staging under `docs/reverse/` (reminder to delete after promotion)
-4. `source_design` paths referenced in `docs/qa/*.md` exist
-5. Disallowed legacy/bloat directories are empty or absent
+1. `.runner/` and `.chg/` are ignored in `.gitignore`
+2. Open tickets under `docs/spec/*.md` (reminder + `target_design` / `target_qa` paths exist)
+3. Open design-change checklists under `.chg/YYYYMMDD-<slug>.md` (progress reminder + referenced paths exist)
+4. Temporary bootstrap staging under `docs/reverse/` (reminder to delete after promotion)
+5. `source_design` paths referenced in `docs/qa/*.md` exist
+6. Disallowed legacy/bloat directories are empty or absent
 """
 
 from __future__ import annotations
@@ -18,7 +19,11 @@ from pathlib import Path
 
 TARGET_DESIGN_RE = re.compile(r"^\s*[-*]?\s*target_design:\s*([^\r\n]*)", re.MULTILINE)
 TARGET_QA_RE = re.compile(r"^\s*[-*]?\s*target_qa:\s*([^\r\n]*)", re.MULTILINE)
+SOURCE_SPEC_RE = re.compile(r"^\s*[-*]?\s*source_spec:\s*([^\r\n]*)", re.MULTILINE)
 SOURCE_DESIGN_RE = re.compile(r"^\s*source_design:\s*([^\r\n]*)", re.MULTILINE)
+CHG_FILENAME_RE = re.compile(r"^\d{8}-[a-z0-9][a-z0-9-]*\.md$")
+CHECKBOX_OPEN_RE = re.compile(r"^\s*[-*]\s+\[\s\]\s+", re.MULTILINE)
+CHECKBOX_DONE_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+", re.MULTILINE)
 
 DISALLOWED_DIRS = (
     "docs/adr",
@@ -31,20 +36,25 @@ DISALLOWED_DIRS = (
 
 def check_gitignore(root: Path) -> list[str]:
     gitignore = root / ".gitignore"
+    findings: list[str] = []
     if not gitignore.exists():
-        if (root / ".runner").exists():
-            return ["ERROR: .runner/ exists but .gitignore is missing."]
-        return ["WARN: .gitignore is missing (add `.runner/` before running mk-tester)."]
+        for name in (".runner", ".chg"):
+            if (root / name).exists():
+                findings.append(f"ERROR: {name}/ exists but .gitignore is missing.")
+        if not findings:
+            findings.append("WARN: .gitignore is missing (add `/.runner/` and `/.chg/` before running mk-tester or mk-design).")
+        return findings
 
     lines = [
         line.strip().lstrip("/")
         for line in gitignore.read_text(encoding="utf-8", errors="replace").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
-    if any(line in {".runner", ".runner/"} for line in lines):
-        return []
-    level = "ERROR" if (root / ".runner").exists() else "WARN"
-    return [f"{level}: .gitignore does not ignore `.runner/`."]
+    for name in (".runner", ".chg"):
+        if not any(line in {name, f"{name}/"} for line in lines):
+            level = "ERROR" if (root / name).exists() else "WARN"
+            findings.append(f"{level}: .gitignore does not ignore `{name}/`.")
+    return findings
 
 
 def _resolve_doc_ref(root: Path, ref: str) -> Path | None:
@@ -120,6 +130,41 @@ def check_qa(root: Path) -> list[str]:
     return findings
 
 
+def check_chg(root: Path) -> list[str]:
+    findings: list[str] = []
+    chg_dir = root / ".chg"
+    if not chg_dir.is_dir():
+        return findings
+
+    for chg in sorted(p for p in chg_dir.glob("*.md") if p.is_file()):
+        rel = chg.relative_to(root).as_posix()
+        if not CHG_FILENAME_RE.match(chg.name):
+            findings.append(f"WARN: {rel} does not match `YYYYMMDD-<slug>.md` naming convention.")
+        text = chg.read_text(encoding="utf-8", errors="replace")
+        open_count = len(CHECKBOX_OPEN_RE.findall(text))
+        done_count = len(CHECKBOX_DONE_RE.findall(text))
+        total = open_count + done_count
+        progress = f"{done_count}/{total} checked" if total else "no checkboxes"
+        findings.append(
+            f"INFO: Open design-change checklist remains: {rel} ({progress}; delete once implemented and approved)."
+        )
+        for match in SOURCE_SPEC_RE.finditer(text):
+            for ref in _iter_doc_refs(match.group(1)):
+                target = _resolve_doc_ref(root, ref)
+                if target is None:
+                    continue
+                if not target.exists():
+                    findings.append(f"ERROR: {rel} references missing source_spec: {ref}")
+        for match in TARGET_DESIGN_RE.finditer(text):
+            for ref in _iter_doc_refs(match.group(1)):
+                target = _resolve_doc_ref(root, ref)
+                if target is None:
+                    continue
+                if not target.exists():
+                    findings.append(f"ERROR: {rel} references missing target_design: {ref}")
+    return findings
+
+
 def check_reverse_dir(root: Path) -> list[str]:
     reverse_dir = root / "docs" / "reverse"
     if reverse_dir.is_dir() and any(reverse_dir.iterdir()):
@@ -152,6 +197,7 @@ def main() -> int:
     findings = [
         *check_gitignore(root),
         *check_specs(root),
+        *check_chg(root),
         *check_reverse_dir(root),
         *check_qa(root),
         *check_disallowed_dirs(root),

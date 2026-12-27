@@ -10,12 +10,13 @@ Built with **MK Skills**, following the [Agent Skills specification](https://age
 
 **Lightweight workflow skills, optional utilities, and coding rules for AI-assisted software development**
 
-`mk-devteam-lite` is a standalone, lean workflow built around three principles: **one source of truth**, **low token overhead**, and **zero stale documents**. It works out of the box with local Git alone—no external Issue tracker required.
+`mk-devteam-lite` is a standalone, lean workflow built around three principles: **one source of truth**, **low token overhead**, and **zero stale documents**. It works out of the box even without an external Issue tracker—and tracks design-to-implementation progress via gitignored `.chg/YYYYMMDD-<slug>.md` checklists without requiring `git diff`.
 
 ## Core concepts
 
 - **Single source of truth (SSOT):** `docs/design/<feature>.md` holds external behavior, API/DB contracts, state transitions, permissions, acceptance criteria (`AC-*`), and brief `## Decisions` notes. No type definitions or pseudocode.
 - **Ephemeral request tickets:** `docs/spec/<slug>.md` acts as a local Issue ticket from request through implementation and review. Delete it once approved and complete (**files in `docs/spec/` = open work**). If your project uses external Issues, use the Issue body instead—never maintain both.
+- **Git-independent change checklists (`.chg/`):** When `mk-design` updates `docs/design/`, it writes a gitignored checklist `.chg/YYYYMMDD-<slug>.md` (`- [ ]`). `mk-implement` checks off verified items (`- [x]` + modified file paths), `mk-review` verifies completion, and the file is deleted after approval.
 - **Source code is the detailed design:** Module structure, types, algorithms, error handling, and automated tests live in code.
 - **Read-only boundaries & safety gates:** `mk-qa`, `mk-tester`, and `mk-review` never modify source code or authoritative docs. Destructive actions, production execution, unapproved `git commit`/`push`, and secret exposure are prohibited.
 
@@ -25,11 +26,11 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 
 | Skill | Usage | Role | Main output |
 | --- | --- | --- | --- |
-| [`mk-agents`](skills/mk-agents/SKILL.md) | Setup / changes | Document conventions, commands, and `.runner/` gitignore check | `AGENTS.md` |
+| [`mk-agents`](skills/mk-agents/SKILL.md) | Setup / changes | Document conventions, commands, and `.runner/` / `.chg/` gitignore checks | `AGENTS.md` |
 | [`mk-spec`](skills/mk-spec/SKILL.md) | **Core** | Draft/refine request tickets and open questions | `docs/spec/<slug>.md` (or external Issue) |
-| [`mk-design`](skills/mk-design/SKILL.md) | **Core** | Update the single SSOT (`docs/design/*.md`, AC, `## Decisions`) | `docs/design/*.md` |
-| [`mk-implement`](skills/mk-implement/SKILL.md) | **Core** | Implement code (detailed design) and automated tests with TDD | Source code & tests |
-| [`mk-review`](skills/mk-review/SKILL.md) | **Core** | Review `git diff` against `spec` / `design` (read-only) | Chat / PR comment |
+| [`mk-design`](skills/mk-design/SKILL.md) | **Core** | Update the single SSOT (`docs/design/*.md`, AC, `## Decisions`) and emit `.chg/` checklist | `docs/design/*.md` + `.chg/YYYYMMDD-<slug>.md` |
+| [`mk-implement`](skills/mk-implement/SKILL.md) | **Core** | Implement code & tests with TDD and check off `.chg/` items | Source code, tests & `.chg/` progress |
+| [`mk-review`](skills/mk-review/SKILL.md) | **Core** | Review `git diff` or `.chg/` changes against `spec` / `design` (read-only) | Chat / PR comment |
 | [`mk-qa`](skills/mk-qa/SKILL.md) | Optional | Design table-format E2E / manual QA cases before coding | `docs/qa/<feature>.md` |
 | [`mk-tester`](skills/mk-tester/SKILL.md) | Optional | Run `docs/qa/` cases against live Web UI / HTTP APIs | Summary (chat) + `.runner/` |
 | [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
@@ -56,7 +57,7 @@ Pick the lightest route that matches the change size and risk:
 | --- | --- | --- |
 | **S (Small)** | Localized fix, copy tweak, small refactor | `mk-implement` → `mk-review` |
 | **M (Medium)** | Existing feature change without DB/auth/API/infra contract changes | `mk-spec` → [confirm] → `mk-implement` → `mk-review` → [approve] → delete spec |
-| **L (Large)** | New feature or DB/auth/API/infra (e.g., AWS) contract changes | `mk-spec` → [confirm] → `mk-design` → [confirm] → (`mk-qa`) → `mk-implement` → (`mk-tester`) → `mk-review` → [approve] → delete spec |
+| **L (Large)** | New feature or DB/auth/API/infra (e.g., AWS) contract changes | `mk-spec` → [confirm] → `mk-design` *(emits `.chg/`)* → [confirm] → (`mk-qa`) → `mk-implement` *(checks off `.chg/`)* → (`mk-tester`) → `mk-review` → [approve] → delete spec & `.chg/` |
 
 ### Bug fixes
 
@@ -75,6 +76,7 @@ mk-reverse → [confirm] → mk-design (promote into docs/design/) → [approve]
 <project-root>/
 ├── AGENTS.md                 # Conventions, commands, and safety rules only (no specs or volatile paths)
 ├── .runner/                  # (gitignored) Raw logs and screenshots from mk-tester
+├── .chg/                     # (gitignored) Ephemeral design-change checklists (YYYYMMDD-<slug>.md)
 └── docs/
     ├── design/               # [SSOT] External spec, contracts, AC, and ## Decisions
     │   ├── overview.md
@@ -135,8 +137,8 @@ Copy-Item -Recurse -LiteralPath (Get-ChildItem 'C:\path\to\mk-devteam-lite\skill
 
 Run `scripts/check_hygiene.py` (Python 3.11+, standard library only) to verify:
 
-- `.runner/` is ignored in `.gitignore`
-- Remaining `docs/spec/*.md` tickets and existence of referenced `target_design` / `target_qa` paths
+- `.runner/` and `.chg/` are ignored in `.gitignore`
+- Remaining `docs/spec/*.md` tickets and `.chg/YYYYMMDD-<slug>.md` checklists (with progress counts and existence of referenced `source_spec` / `target_design` / `target_qa` paths)
 - Existence of `source_design` paths referenced in `docs/qa/*.md`
 - Disallowed directories (`docs/adr/`, `docs/changes/`, `docs/review/`, `docs/issues/`, `docs/qa/executions/`) are not accumulating files
 

@@ -9,8 +9,9 @@ __pycache__/
 .agents/
 .claude/
 
-# Local mk-tester artifacts
+# Local mk-tester / mk-design ephemeral artifacts
 /.runner/
+/.chg/
 
 # Editor / OS
 .DS_Store
