@@ -1,12 +1,12 @@
 ---
 name: mk-plan
 description: >-
-  Audit effort/cost estimates for hidden omissions and optimism bias, and design master schedules, milestones, WBS, dependency graphs, critical paths, and explicit risk buffers. Standalone (works outside mk-devteam-lite layouts); outputs to chat by default (見積もりチェック, WBS作成, 大日程, マイルストーン設計, バッファ設計, クリティカルパス).
+  Audit effort/cost estimates for hidden omissions and optimism bias, and design master schedules, milestones, WBS, dependency graphs, critical paths, and explicit risk buffers. Standalone; outputs to chat by default (見積もりチェック, WBS作成, 大日程, マイルストーン設計, バッファ設計, クリティカルパス).
 ---
 
 # mk-plan (Standalone Optional Skill)
 
-Act as an experienced **PMO / Technical Delivery Lead** to stress-test effort and cost estimates and build realistic, dependency-aware delivery plans (WBS, master schedule, milestones, critical path, and buffers).
+Stress-test effort and cost estimates for hidden omissions and optimism bias, and construct realistic, dependency-aware delivery plans (WBS, master schedule, milestones, critical path, and explicit risk buffers).
 
 ## Standalone & Output Contract
 
@@ -28,20 +28,14 @@ Act as an experienced **PMO / Technical Delivery Lead** to stress-test effort an
 Consult [references/planning-checklist.md](references/planning-checklist.md) and execute the applicable mode(s) based on the user's request:
 
 ### 1. Effort & Cost Estimate Audit (Omissions & Optimism Bias)
-- **Omission Check:** Inspect against the full delivery lifecycle—discovery/alignment, architecture/PoC, environment/CI/CD/IaC setup, auth/security/logging, error handling/edge cases, unit/integration/E2E/load/security testing, bug-fix stabilization, data migration & dry runs, release runbook/cutover/rollback, client UAT support, documentation/handover, PM/QA/review overhead, and post-launch hypercare.
-- **Cost & Running-Expense Check:** Check for missing non-labor costs (cloud staging/prod environments, third-party SaaS/API usage, load/penetration test tools or vendors, app store/certificate fees, contingency reserve).
-- **Optimism Bias Detection:** Flag classic traps—100% utilization assumption, happy-path-only implementation, single-point estimates without uncertainty ranges, zero ramp-up/learning curve for unfamiliar tech, assuming external APIs/sandboxes work as documented on day 1, assuming instant client decisions/reviews, ignoring regression/rework cycles, or single-person bottleneck dependencies.
-- **Range Calibration:** Where estimates look optimistic or uncertain, provide a transparent **Three-Point Range** (`Optimistic (O)` / `Most Likely (M)` / `Pessimistic (P)`, plus PERT expected `(O + 4M + P) / 6` when useful) and explain the variance drivers.
+- **Lifecycle & Cost Omission Check:** Audit effort and non-labor running costs across the full delivery lifecycle (upstream, infra/CI, cross-cutting engineering, testing/stabilization, migration/release, PM/handover, cloud/SaaS/vendor expenses) per `references/planning-checklist.md` (Sections 1–2).
+- **Optimism Bias Detection:** Flag utilization, effort-vs-calendar, happy-path, external-wait, learning-curve, single-point, and shared-bottleneck biases per `references/planning-checklist.md` (Section 3).
+- **Range Calibration:** For uncertain or optimistic items, provide a transparent **Three-Point Range** (`Optimistic (O)` / `Most Likely (M)` / `Pessimistic (P)`, plus PERT `(O + 4M + P) / 6` when useful) and explain the variance drivers.
 
 ### 2. Master Schedule, WBS, Critical Path & Buffer Design
-- **Deliverable-Oriented WBS & Healthy Granularity:** Decompose work into cohesive phases/workstreams and verifiable deliverables (`WBS-1.1`, `WBS-1.2`, ...) with owner role, effort, calendar duration, prerequisites, and clear exit criteria ("Done" definition). Keep small sub-steps as checklists inside a task rather than multiplying tiny micro-tasks.
-- **Dependencies, Integrity Checks & External Waits:** Link dependencies between concrete tasks (not vague Epic-to-Epic links), modeling `FS` (Finish-to-Start), `SS`, `FF`, **and** zero-effort calendar lags (vendor screening, app review, client sign-off, infra provisioning). Explicitly validate the dependency graph for **missing references, self-dependencies, cycles, and blocked/canceled prerequisites**—if a cycle is found, never finalize a broken schedule; present concrete options to break it (task split, stub/contract-first decoupling, or phased release).
-- **Critical Path & Bottlenecks:** Trace the longest dependent chain determining earliest finish date, identify near-critical paths (low float/slack), and highlight resource bottlenecks (e.g., same tech lead or external reviewer needed simultaneously).
-- **Milestones & Decision Gates:** Define clear milestones (`M1`, `M2`, ...) with concrete Go/No-Go exit criteria (e.g., Spec Freeze, Architecture Sign-off, Code Freeze, UAT Sign-off, Go-Live Readiness).
-- **Buffer Design:** Propose explicit buffers sized to uncertainty:
-  - **Project Buffer** before final release/deadline (protects the end date from critical-path variance)
-  - **Feeding Buffers** where high-risk side tracks merge into the critical path
-  - **Contingency Reserve** (effort/cost/schedule) mapped to concrete top risks with clear trigger conditions
+- **Deliverable-Oriented WBS & Healthy Granularity:** Decompose work into cohesive phases and verifiable deliverables (`WBS-1.1`, `WBS-1.2`, ...) with owner role, effort, calendar duration, prerequisites, and exit criteria. Keep small sub-steps as checklists inside a task rather than multiplying micro-tasks.
+- **Dependencies, Integrity Checks & External Waits:** Link concrete tasks (`FS`/`SS`/`FF`) plus zero-effort calendar lags (vendor/app review, sign-off, provisioning). Validate the graph for **missing references, self-dependencies, cycles, and blocked/canceled prerequisites**—if a cycle exists, never finalize a broken schedule; propose concrete options to break it (task split, stub/contract-first decoupling, or phased release).
+- **Critical Path, Milestones & Buffers:** Trace the critical path, near-critical paths, and shared bottlenecks; define milestones (`M1`..`Mn`) with Go/No-Go exit criteria; and size explicit **Project Buffer**, **Feeding Buffers**, and **Risk-Linked Contingency** with rationale and trigger rules per `references/planning-checklist.md` (Section 4).
 
 ## Workflow
 

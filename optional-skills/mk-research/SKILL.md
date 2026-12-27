@@ -1,7 +1,7 @@
 ---
 name: mk-research
 description: >-
-  Conduct thorough pre-project research and assumption analysis: benchmark comparable projects, investigate legal/regulatory, security, and external lead-time constraints, and surface hidden project assumptions. Standalone (works outside mk-devteam-lite layouts); outputs to chat by default (事前調査, 前提整理, ベンチマーク調査, 法規制調査, リードタイム調査, 制約洗い出し).
+  Conduct thorough pre-project research and assumption analysis: benchmark comparable projects, investigate legal/regulatory, security, and external lead-time constraints, and surface hidden project assumptions. Standalone; outputs to chat by default (事前調査, 前提整理, ベンチマーク調査, 法規制調査, リードタイム調査, 制約洗い出し).
 ---
 
 # mk-research (Standalone Optional Skill)
@@ -37,19 +37,10 @@ Pre-project mistakes usually come from unverified assumptions presented as facts
 
 Inspect [references/research-checklist.md](references/research-checklist.md) and systematically cover all relevant pillars (skip irrelevant domains explicitly with a brief reason rather than silently omitting them):
 
-1. **Comparable Project Benchmarks & Precedents**
-   - Similar product/system patterns, reference architectures, build-vs-buy / SaaS-vs-custom tradeoffs.
-   - Common failure modes, hidden complexity drivers, and recurring cost/schedule traps in comparable engagements.
-2. **Legal, Regulatory, Compliance & Security Requirements**
-   - Data privacy & residency (e.g., APPI, GDPR, cross-border transfers, PII/sensitive data classification, consent, retention/deletion rights).
-   - Industry/domain regulations (finance/PCI-DSS, healthcare, telecom, accessibility, consumer protection, electronic bookkeeping/audit trails).
-   - Security & governance obligations (SSO/IdP, audit logs, penetration test / security questionnaire requirements, OSS license & IP constraints, AI/LLM data-usage terms).
-3. **External Lead Times & Third-Party Dependencies**
-   - Reviews & approvals: App Store / Google Play review, payment gateway / KYC / merchant onboarding, OAuth/API provider review (Meta, Google, LINE, Slack, banking APIs, etc.).
-   - Infrastructure & procurement: cloud account/organization provisioning, quota increases (GPU, SES, SMS/telephony, IP ranges), domain/DNS/SSL/EV certs, VPN/Direct Connect/firewall allowlisting, security assessments, enterprise vendor contracts/NDA/DPA.
-   - Customer-side dependencies: test data provisioning, legacy system credentials/sandbox access, stakeholder sign-off windows, blackout/freeze periods.
-4. **Project Assumptions & Constraints Register**
-   - Explicitly separate **Confirmed Constraints** (hard boundaries given by the user/sources) from **Implicit Assumptions** (unstated premises that will break the plan if false) across: scope, users/traffic/scale, tech stack/legacy compatibility, team skills/availability, budget/licensing, schedule/release windows, operations/SLA/RPO/RTO, and data migration.
+1. **Comparable Project Benchmarks & Precedents:** Architecture/delivery patterns, build-vs-buy tradeoffs, hidden complexity drivers, and recurring cost/schedule failure modes (`references/research-checklist.md`, Section 1).
+2. **Legal, Regulatory, Compliance & Security Requirements:** Privacy/data residency, industry/domain regulations, enterprise security governance, OSS licenses, and third-party API/AI terms (`references/research-checklist.md`, Section 2).
+3. **External Lead Times & Third-Party Dependencies:** Commercial/account onboarding, platform/payment/API reviews, infrastructure/network/quota provisioning, and client-side dependencies that can block the critical path (`references/research-checklist.md`, Section 3).
+4. **Project Assumptions & Constraints Register:** Explicitly separate **Confirmed Constraints** (hard boundaries given in inputs) from **Implicit Assumptions** (unstated premises that break the plan if false) across scope, scale/NFRs, tech/legacy, team, budget/running cost, and operations (`references/research-checklist.md`, Section 4).
 
 ## Workflow
 

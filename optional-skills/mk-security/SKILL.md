@@ -1,7 +1,7 @@
 ---
 name: mk-security
 description: >-
-  Deep local read-only security audit of dependencies/tools, Web/API/mobile code, transport security, and cloud IaC (AWS CDK/CFn, Terraform/OpenTofu, Azure Bicep/ARM, GCP, Docker/CI) for vulnerabilities, misconfigurations, and open ports. Standalone; outputs to chat by default. Use mk-review for PR diffs (セキュリティチェック, 脆弱性チェック, セキュリティ監査, 依存ライブラリ監査, IaCセキュリティ, CDK/Terraform/Azureセキュリティ).
+  Local read-only security audit of dependencies, Web/API/mobile, transport, and cloud IaC (AWS CDK/CFn, Terraform, Azure Bicep/ARM, GCP, Docker/CI) for vulnerabilities, misconfigs, and open ports. Standalone; chat output; use mk-review for PR diffs (セキュリティチェック, 脆弱性チェック, セキュリティ監査, 依存ライブラリ監査, IaCセキュリティ, CDK/Terraform/Azureセキュリティ).
 ---
 
 # mk-security (Standalone Optional Skill)
@@ -50,17 +50,17 @@ Load each matching cloud/IaC reference detected in the target paths:
 - Azure Bicep / ARM (and Azure Terraform): [references/azure-iac-security.md](references/azure-iac-security.md)
 - Google Cloud (Terraform / Infra Manager / Deployment Manager): [references/gcp-iac-security.md](references/gcp-iac-security.md)
 
-**Priority IaC Checks across all clouds:**
-- **Unnecessary open ports & public exposure:** `0.0.0.0/0` or `::/0` ingress on non-public ports (SSH `22`, RDP `3389`, DB `3306`/`5432`/`1433`/`1521`/`6379`/`27017`/`9200`/`5672`, admin/metrics ports, or wide port ranges), publicly accessible DBs/caches/internal services, `docker-compose` `0.0.0.0` bindings, unauthenticated Function URLs / public storage buckets.
-- **Identity & least privilege:** Wildcard IAM/RBAC actions or resources, overly broad trust policies, `allUsers`/`allAuthenticatedUsers`, long-lived static service account keys instead of workload/managed identities.
-- **Encryption, secrets & observability:** Missing encryption at rest/in transit (`enforceSSL` / `SecureTransport`), plaintext secrets in IaC env vars/state/outputs instead of Secrets Manager / Key Vault, missing IMDSv2, missing audit/VPC/access logs, missing deletion protection & backups on stateful production stores.
+**Priority IaC focus across all clouds (detailed rules live in the cloud references above):**
+- **Network & open ports:** `0.0.0.0/0` or `::/0` ingress on non-public/admin/DB ports or wide ranges, public DBs/internal services, `docker-compose` `0.0.0.0` bindings, unauthenticated public endpoints/buckets.
+- **Identity & least privilege:** Wildcard IAM/RBAC, broad trust policies, `allUsers`/`allAuthenticatedUsers`, static keys instead of managed/workload identities.
+- **Encryption, secrets & observability:** Missing encryption at rest/in transit, plaintext secrets in IaC/state/outputs, missing IMDSv2, missing audit/access logs, deletion protection, or backups.
 
 ## Workflow
 
 1. **Discover & inventory:** Enumerate target paths, app stacks (Web/API/mobile), manifests/lockfiles, Docker/CI files, and all IaC stacks (CDK/CFn, `.tf`/`.tf.json`, `.bicep`/ARM, GCP, K8s). Name every platform detected and every area excluded or absent.
 2. **Map trust boundaries (brief STRIDE):** Identify actors, protected assets, entry points, data flows, and trust boundaries (`client -> edge -> workload -> data store`).
 3. **Audit applicable pillars:** Load the matching `references/*.md` files and systematically audit dependencies/tools, code/communication/secrets, and cloud/IaC configurations (with explicit focus on unnecessary exposed ports and misconfigurations).
-4. **Optional safe local checks (consent-gated):** Report available local linters/scanners (`cdk-nag`, Checkov, Trivy, `tfsec`, Bicep linter, `npm audit`, `pip-audit`, `govulncheck`, `cargo audit`, OSV/NVD). Execute only safe, non-mutating checks after verifying side effects and obtaining approval for any network access; mark everything else `not run` with reason.
+4. **Optional safe local checks (consent-gated):** Report available local static/dependency scanners (listed under Safety Contract and `references/dependency-audit.md`) and consented OSV/NVD checks. Execute only safe, non-mutating checks after verifying side effects and obtaining approval for any network access; mark everything else `not run` with reason.
 5. **Triage & output:** Deduplicate findings and order by Severity / Priority. Output in chat by default; write to a file only when the user explicitly designated an output path (confirm before overwriting an existing file).
 
 ## Output Format

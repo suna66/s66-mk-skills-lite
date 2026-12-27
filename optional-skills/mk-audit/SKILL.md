@@ -43,26 +43,18 @@ Assign **Evidence Strength** independently (`Direct`: explicit IDs or demonstrab
 Read [references/audit-checklist.md](references/audit-checklist.md) before starting and apply both dimensions systematically:
 
 ### Dimension 1: Spec-to-Code Implementation Completeness
-Extract an explicit requirement inventory from all designated design/spec documents:
-- Functional flows, screens/UI actions, endpoints/APIs, CLI commands, batch/cron jobs, webhooks, and event handlers.
-- Data contracts: request/response schemas, DB tables/columns/constraints/migrations, default values, sorting/filtering/pagination, output formatting.
-- Business rules, calculations, rounding/currency/timezone rules, side effects (emails, webhooks, audit logs, cache invalidation).
-- Error contracts: HTTP status codes, domain error codes, retry/rollback behavior, user-facing error handling.
-- **Change-Impact & Stale Check:** When a baseline or spec revision is present, check whether updated interfaces leave callers/consumers or regression tests stale, whether changed data models miss migrations/backward-compatibility handling, and whether updated security/permission rules leave enforcement gaps.
-- Watch specifically for **silent partial-implementation traps**:
-  - UI exists but backend endpoint/persistence is stubbed, mocked, or missing (or backend exists but is never wired to UI/router).
-  - Happy path implemented, but error paths, cancellation, rollback, or cleanup omitted.
-  - `TODO` / `FIXME` / placeholder returns / dead feature flags / hardcoded dummy values left behind.
-  - Automated tests missing or asserting weakened/outdated behavior relative to the spec.
+Extract an explicit requirement inventory from all designated design/spec documents—covering functional flows (UI/API/CLI/batch/webhooks), data/DB/API contracts, business/calculation rules, side effects, and error contracts—and inspect against `references/audit-checklist.md` (Section 1) for:
+- **Unwired or partial implementations:** UI-only or backend-only stubs, omitted error/rollback/cleanup paths, leftover `TODO`/`FIXME`/mock placeholders, or missing/weakened tests.
+- **Change-impact & staleness:** Updated interfaces leaving callers/tests `Stale`, schema changes missing migrations/compatibility, or permission updates missing updated enforcement.
 
 ### Dimension 2: Missing Checks & Defensive Guards (Priority Focus)
-Explicitly inspect every entry point, state mutation, and business operation for **missing check logic**—both explicitly specified in the design docs and implicitly required by the spec's contracts/invariants:
-1. **Input & Schema Validation Checks:** Required/optional fields, null/empty/whitespace handling, types, min/max lengths, character sets/formats (email, URL, UUID, enum), numeric bounds (zero, negative, overflow, precision), date/range ordering (`start <= end`, timezone), array/batch size limits, file MIME/extension/size limits.
-2. **Trust-Boundary Parity:** Validation implemented only in frontend/UI or OpenAPI docs, but **missing in backend controllers/services/DB constraints**.
-3. **Authentication & Authorization Checks:** Missing auth guard on routes/mutations; missing role/permission check; missing **object ownership / tenant isolation check** (checking `userId`/`tenantId` on read, update, delete, and nested resources); missing check on whether the target resource is in an editable scope.
-4. **State Transition & Precondition Guards:** Allowing forbidden state transitions (e.g., editing/cancelling an already completed/paid/deleted entity), missing existence check (`404` vs crash), missing soft-deleted/archived record rejection, missing prerequisite step verification.
-5. **Concurrency, Duplicate & Idempotency Checks:** Missing unique/duplicate check (both app-level error handling and DB unique constraint), missing idempotency key/re-submission guard on non-idempotent mutations (payments, orders, webhooks), missing optimistic locking / transaction boundaries for read-modify-write races (e.g., balance/quota/inventory check-then-act).
-6. **Boundary, Null & External Failure Checks:** Missing null/undefined/empty-collection guards, division-by-zero or off-by-one (`<` vs `<=`) boundary mistakes, unvalidated external API responses, missing timeouts/error handling, partial-failure inconsistency without rollback/compensation.
+Inspect every entry point, state mutation, and business operation against all 6 guard categories detailed in `references/audit-checklist.md` (Section 2)—clearly distinguishing **Spec-Explicit** omissions from **Implicit Contract/Defensive Guard Gaps**:
+1. **Input & Payload Validation:** Required/null/empty, type/format/enum, length/numeric/date bounds, cross-field rules, collection/upload limits.
+2. **Trust-Boundary Parity:** Validation enforced only in frontend/UI or static schemas/OpenAPI, but missing at backend/DB boundaries.
+3. **Authentication, Authorization & Scope:** Missing auth middleware, role checks, object ownership / tenant isolation (including nested and referenced foreign IDs).
+4. **State Transition & Precondition Guards:** Existence (`404`), soft-deleted/inactive rejection, forbidden state transitions, prerequisite step checks.
+5. **Concurrency, Uniqueness & Idempotency:** Duplicate handling + DB unique constraints, double-submit/webhook idempotency, atomic check-then-act locking, multi-write transactions.
+6. **Boundary, Null & External Failure Handling:** Empty/null/zero/off-by-one guards, external response validation, timeouts, rollback/compensation, and negative test coverage.
 
 ## Workflow
 
