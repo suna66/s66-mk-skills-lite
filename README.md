@@ -4,7 +4,7 @@
 
 **Not just AI coding. A structured AI software development team.**
 
-`mk-devteam-lite` is a collection of **9 core/workflow Agent Skills (`skills/`), 2 optional utility skills (`optional-skills/`), and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, GitHub Issue formatting, and client-facing deliverable generation, each skill has a focused responsibility.
+`mk-devteam-lite` is a collection of **9 core/workflow Agent Skills (`skills/`), 6 optional skills (`optional-skills/`), and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, GitHub Issue formatting, client-facing deliverables, pre-project research, planning, deep security auditing, and spec-to-code completeness audits, each skill has a focused responsibility.
 
 Built with **MK Skills**, following the [Agent Skills specification](https://agentskills.io/). Designed for **GitHub Copilot**, **Antigravity**, and **Claude Code**. Skills define workflows; rules define coding conventions and constraints. You can adopt either independently.
 
@@ -35,14 +35,18 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 | [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
 | [`mk-reverse`](skills/mk-reverse/SKILL.md) | Optional / Bootstrap | Reverse-engineer undocumented code into `docs/reverse/` drafts to bootstrap `docs/design/` | `docs/reverse/` (temporary) |
 
-## Optional utility skills (`optional-skills/`, 2)
+## Optional skills (`optional-skills/`, 6)
 
-Adopt individually as needed without adding always-loaded `description` overhead to projects that do not need them:
+Adopt individually as needed without adding always-loaded `description` overhead to projects that do not need them. The PMO/Lead and Deep Audit skills are **standalone** (they work on any user-designated files/folders outside the `mk-devteam-lite` layout) and output to chat by default unless an output file is explicitly specified:
 
-| Skill | Role | Main output |
-| --- | --- | --- |
-| [`mk-issue`](optional-skills/mk-issue/SKILL.md) | Format source documents as GitHub Issue drafts (and optionally post via `gh` after approval) | Chat Markdown / GitHub Issue |
-| [`mk-docs`](optional-skills/mk-docs/SKILL.md) | Generate client-facing / handover deliverable documents (spec, design, ops, test report) from SSOT & code | `docs/deliverables/*.md` (or user path / chat) |
+| Skill | Category | Role | Main output |
+| --- | --- | --- | --- |
+| [`mk-issue`](optional-skills/mk-issue/SKILL.md) | Utility | Format source documents as GitHub Issue drafts (and optionally post via `gh` after approval) | Chat Markdown / GitHub Issue |
+| [`mk-docs`](optional-skills/mk-docs/SKILL.md) | Utility | Generate client-facing / handover deliverable documents (spec, design, ops, test report; single or split) | `docs/deliverables/` (or user path / chat) |
+| [`mk-research`](optional-skills/mk-research/SKILL.md) | PMO & Lead | Pre-project research: comparable benchmarks, legal/security/external lead times, assumptions & constraints | Chat output (or user-designated file) |
+| [`mk-plan`](optional-skills/mk-plan/SKILL.md) | PMO & Lead | Audit effort/cost estimates (omissions & optimism bias) and design master schedule, WBS, critical path, and buffers | Chat output (or user-designated file) |
+| [`mk-security`](optional-skills/mk-security/SKILL.md) | Deep Audit | Deep local read-only security audit across dependencies/tools, Web/API/mobile code, and multi-cloud IaC (AWS CDK/CFn, Terraform, Azure Bicep/ARM, GCP, Docker/CI) | Chat output (or user-designated file) |
+| [`mk-audit`](optional-skills/mk-audit/SKILL.md) | Deep Audit | Spec/design-to-code implementation completeness audit with focused detection of missing validation, authz, state, and error checks | Chat output (or user-designated file) |
 
 ## Standard workflows
 
@@ -143,9 +147,9 @@ python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 ## Repository contents
 
 - `skills/`: The 9 core/workflow installable skills
-- `optional-skills/`: Optional utility skills (`mk-issue`, `mk-docs`) installed selectively
+- `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
-- `tools/rule-gen/`: Rule generator (`--with-skills` also copies skills)
+- `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)
 - `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories
 - `tools/refactor-skill/`: Maintainer skill for refining Agent Skills
 - `scripts/check_hygiene.py`: Non-LLM hygiene checker for target projects

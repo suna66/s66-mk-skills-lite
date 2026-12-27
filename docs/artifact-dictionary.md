@@ -1,6 +1,6 @@
 # mk-devteam-lite Artifact Dictionary
 
-Canonical reference of paths, ownership, lifecycle, and guardrails across all `mk-devteam-lite` skills (9 workflow skills under `skills/` and 2 optional utility skills under `optional-skills/`). Project `AGENTS.md` and explicit user instructions override defaults below.
+Canonical reference of paths, ownership, lifecycle, and guardrails across all `mk-devteam-lite` skills (9 workflow skills under `skills/` and 6 optional skills under `optional-skills/`). Project `AGENTS.md` and explicit user instructions override defaults below.
 
 ## Global Rules
 
@@ -27,6 +27,10 @@ Canonical reference of paths, ownership, lifecycle, and guardrails across all `m
 | `mk-reverse` *(optional)* | `docs/reverse/` | Temporary bootstrap staging (delete after promoting to `docs/design/` and user approval) | `REV-01`, `Q-01`, `CON-01` | Read-only toward source, tests, `AGENTS.md`, `docs/design/`, `docs/spec/`, and `docs/qa/`. Drafts only—never promotes directly into `docs/design/`. |
 | `mk-issue` *(optional-skills)* | Chat Markdown or GitHub Issue (via `gh`) | External ticket utility (do not duplicate active `docs/spec/<slug>.md`) | — | Read-only toward all repo files. Create/update remote GitHub Issues only via `gh` after explicit two-phase preview approval. |
 | `mk-docs` *(optional-skills)* | `docs/deliverables/<name>.md` or `docs/deliverables/<name>/` (or user path / chat) | Point-in-time derived snapshot (never SSOT; single or split by scope/volume; archive externally or remove after submission as desired) | — | Read-only toward source, tests, `AGENTS.md`, `docs/design/`, `docs/spec/`, `docs/qa/`, `docs/reverse/`, and Git history. Wait for outline/split-plan approval before writing/overwriting deliverable files. |
+| `mk-research` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral pre-project investigation report (works outside `mk-devteam-lite` layout) | `ASM-01` | Read-only toward all source files, docs, and Git state. Write only to an explicitly user-designated output path (confirm before overwriting). |
+| `mk-plan` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral estimate audit / WBS / schedule plan (works outside `mk-devteam-lite` layout) | `WBS-1.1`, `M1` | Read-only toward all source files, estimates, and Git state. Write only to an explicitly user-designated output path (confirm before overwriting). |
+| `mk-security` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral deep security audit report (works outside `mk-devteam-lite` layout) | `SEC-01` | Strictly read-only toward code, IaC, lockfiles, and Git state; static analysis by default (no live cloud calls or active exploits without separate approval). Write only to an explicitly user-designated output path. |
+| `mk-audit` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral spec-to-code & check-logic audit report (works outside `mk-devteam-lite` layout) | `AUD-01` | Strictly read-only toward code, tests, specs, design docs, and Git state. Write only to an explicitly user-designated output path (confirm before overwriting). |
 
 ## Standard Workflows
 

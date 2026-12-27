@@ -13,7 +13,11 @@ git-root/
 │   └── mk-spec/SKILL.md
 ├── optional-skills/
 │   ├── mk-issue/SKILL.md
-│   └── mk-docs/SKILL.md
+│   ├── mk-docs/SKILL.md
+│   ├── mk-research/SKILL.md
+│   ├── mk-plan/SKILL.md
+│   ├── mk-security/SKILL.md
+│   └── mk-audit/SKILL.md
 └── tools/rule-gen/
     ├── generate-rules.py
     ├── pyproject.toml
