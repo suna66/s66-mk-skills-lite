@@ -1,10 +1,13 @@
 """Unit tests for security-critical and pure helpers in web_search_mcp.py."""
 
+import contextlib
 import importlib.util
+import os
 from pathlib import Path
 import sys
 import types
 import unittest
+from unittest import mock
 
 
 def _load_module() -> types.ModuleType:
@@ -13,9 +16,18 @@ def _load_module() -> types.ModuleType:
 
     httpx = types.ModuleType("httpx")
     httpx.HTTPError = type("HTTPError", (Exception,), {})
+    httpx.HTTPStatusError = type("HTTPStatusError", (httpx.HTTPError,), {})
+    httpx.TimeoutException = type("TimeoutException", (httpx.HTTPError,), {})
+    httpx.ConnectError = type("ConnectError", (httpx.HTTPError,), {})
+    httpx.ConnectTimeout = type("ConnectTimeout", (httpx.TimeoutException,), {})
+    httpx.Timeout = lambda v: v
+    httpx.Response = object
+    httpx.Client = object
     stubs["httpx"] = httpx
 
-    stubs["trafilatura"] = types.ModuleType("trafilatura")
+    trafilatura = types.ModuleType("trafilatura")
+    trafilatura.extract = lambda body, **kwargs: body
+    stubs["trafilatura"] = trafilatura
 
     cachetools = types.ModuleType("cachetools")
 
@@ -25,6 +37,11 @@ def _load_module() -> types.ModuleType:
             self.maxsize = maxsize
             self.ttl = ttl
             self.getsizeof = getsizeof
+
+        def __setitem__(self, key, value) -> None:
+            if callable(self.getsizeof) and self.getsizeof(value) > self.maxsize:
+                raise ValueError("value too large")
+            super().__setitem__(key, value)
 
     cachetools.TTLCache = _TTLCache
     stubs["cachetools"] = cachetools
@@ -57,7 +74,16 @@ def _load_module() -> types.ModuleType:
     stubs["mcp.server.fastmcp"] = mcp_fm
 
     rbm = types.ModuleType("rank_bm25")
-    rbm.BM25Okapi = object
+
+    class _FakeBM25:
+        def __init__(self, corpus):
+            self.corpus = corpus
+
+        def get_scores(self, terms):
+            term_set = set(terms)
+            return [sum(1.0 for tok in doc if tok in term_set) for doc in self.corpus]
+
+    rbm.BM25Okapi = _FakeBM25
     stubs["rank_bm25"] = rbm
 
     previous = {name: sys.modules.get(name) for name in stubs}
@@ -79,6 +105,23 @@ def _load_module() -> types.ModuleType:
 
 
 MOD = _load_module()
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int = 200, headers: dict[str, str] | None = None, body: bytes = b"") -> None:
+        self.status_code = status_code
+        self.headers = headers or {"content-type": "text/plain; charset=utf-8"}
+        self._body = body
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            err = MOD.httpx.HTTPStatusError(f"HTTP {self.status_code}")
+            err.response = self
+            raise err
+
+    def iter_bytes(self):
+        if self._body:
+            yield self._body
 
 
 class WebSearchMcpTests(unittest.TestCase):
@@ -138,6 +181,16 @@ class WebSearchMcpTests(unittest.TestCase):
             "utf-8",
         )
 
+    def test_tokens_keeps_single_char_cjk_and_ranks_passages(self) -> None:
+        self.assertIn("鍵", MOD._tokens("鍵"))
+        self.assertIn("認証", MOD._tokens("認証方式"))
+        text = "unrelated intro paragraph.\n\nAPI 鍵 ローテーション手順を記載します。"
+        ranked = MOD._rank_passages(text, "鍵", 200)
+        self.assertIn("API 鍵", ranked)
+        text2 = "unrelated intro paragraph.\n\n秘密鍵のローテーション手順を記載します。"
+        ranked2 = MOD._rank_passages(text2, "秘密鍵", 200)
+        self.assertIn("秘密鍵", ranked2)
+
     def test_input_validation_and_cache_copy(self) -> None:
         bad_search = MOD.search_web("test", max_results="abc")
         self.assertEqual(bad_search["status"], "error")
@@ -162,9 +215,6 @@ class WebSearchMcpTests(unittest.TestCase):
         self.assertEqual(MOD._classify_search_error(RuntimeError("No results found."))[0], "no_results")
 
     def test_get_proxy_config(self) -> None:
-        import os
-        from unittest import mock
-
         with mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "direct", "HTTPS_PROXY": "http://p:8080", "DDGS_PROXY": "http://d:8080"}, clear=True):
             self.assertEqual(MOD.get_proxy_config(), (None, False))
             client_kwargs, _ = MOD._ddgs_options()
@@ -180,7 +230,11 @@ class WebSearchMcpTests(unittest.TestCase):
             self.assertEqual(MOD.get_proxy_config(), ("http://corp:10080", False))
 
         with mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "auto"}, clear=True):
-            self.assertEqual(MOD.get_proxy_config(), (None, True))
+            # Auto without any proxy env var keeps trust_env=False so IP pinning remains active.
+            self.assertEqual(MOD.get_proxy_config(), (None, False))
+
+        with mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "auto", "ALL_PROXY": "http://all:8080"}, clear=True):
+            self.assertEqual(MOD.get_proxy_config(), ("http://all:8080", False))
 
         with mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "auto", "HTTPS_PROXY": "http://env:8080"}, clear=True):
             self.assertEqual(MOD.get_proxy_config(), ("http://env:8080", False))
@@ -188,6 +242,84 @@ class WebSearchMcpTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "invalid"}, clear=True):
             with self.assertRaisesRegex(ValueError, "Invalid WEB_SEARCH_PROXY_MODE"):
                 MOD.get_proxy_config()
+
+    def test_auto_mode_uses_ip_pinning_and_blocks_ssrf_redirect(self) -> None:
+        recorded: list[tuple[str, dict[str, str], dict[str, object]]] = []
+
+        class _Client:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            @contextlib.contextmanager
+            def stream(self, method, url, headers=None, extensions=None):
+                recorded.append((url, dict(headers or {}), dict(extensions or {})))
+                if len(recorded) == 1:
+                    yield _FakeResponse(status_code=200, body=b"hello pinned")
+                else:
+                    yield _FakeResponse(status_code=302, headers={"location": "http://127.0.0.1/secret"})
+
+        fake_addr = [(2, 1, 6, "", ("93.184.216.34", 443))]
+        with (
+            mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "auto"}, clear=True),
+            mock.patch.object(MOD.httpx, "Client", _Client),
+            mock.patch.object(MOD.socket, "getaddrinfo", return_value=fake_addr),
+        ):
+            body, is_html = MOD._fetch_content("https://example.com/page")
+            self.assertEqual(body, "hello pinned")
+            self.assertFalse(is_html)
+            self.assertEqual(recorded[0][0], "https://93.184.216.34/page")
+            self.assertEqual(recorded[0][1]["Host"], "example.com")
+            self.assertEqual(recorded[0][2], {"sni_hostname": "example.com"})
+
+            with self.assertRaisesRegex(ValueError, "blocked"):
+                MOD._fetch_content("https://example.com/redirect")
+
+    def test_proxy_mode_skips_local_dns_lookup(self) -> None:
+        class _Client:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            @contextlib.contextmanager
+            def stream(self, method, url, headers=None, extensions=None):
+                yield _FakeResponse(status_code=200, body=b"via proxy")
+
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"WEB_SEARCH_PROXY_MODE": "proxy", "WEB_SEARCH_PROXY": "http://corp:8080"},
+                clear=True,
+            ),
+            mock.patch.object(MOD.httpx, "Client", _Client),
+            mock.patch.object(MOD.socket, "getaddrinfo", side_effect=AssertionError("DNS should not be called")),
+        ):
+            body, _ = MOD._fetch_content("https://example.com/doc")
+            self.assertEqual(body, "via proxy")
+
+    def test_oversized_page_skips_cache_and_sanitizes_http_errors(self) -> None:
+        huge = "A" * (MOD._PAGE_CACHE.maxsize + 10)
+        with mock.patch.object(MOD, "_fetch_content", return_value=(huge, False)):
+            out = MOD.fetch_page_content("https://example.com/big", max_chars=300, mode="beginning")
+            self.assertTrue(out.startswith("AAA"))
+            self.assertNotIn("https://example.com/big", MOD._PAGE_CACHE)
+
+        secret_err = MOD.httpx.HTTPError("failed via http://user:secretpass@proxy.internal:8080")
+        with mock.patch.object(MOD, "_fetch_content", side_effect=secret_err):
+            msg = MOD.fetch_page_content("https://example.com/err")
+            self.assertIn("Page fetch failed", msg)
+            self.assertNotIn("secretpass", msg)
+            self.assertNotIn("proxy.internal", msg)
 
 
 if __name__ == "__main__":

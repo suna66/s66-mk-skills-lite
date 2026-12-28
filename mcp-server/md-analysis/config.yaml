@@ -1,37 +1,38 @@
 project:
-  root: "."
-  include:
-    - "**/*.md"
-    - "**/*.mdx"
-  exclude:
-    - ".git/**"
-    - "node_modules/**"
-    - ".venv/**"
-    - "**/.env*"
+    root: "."
+    include:
+        - "**/*.md"
+        - "**/*.mdx"
+    exclude:
+        - "**/.*"
+        - "**/.*/**"
+        - "**/node_modules/**"
+        - "**/__pycache__/**"
 search:
-  default_mode: "hybrid"
-  max_results: 50
+    default_mode: "hybrid"
+    max_results: 50
 tokens:
-  default_mode: "compact"
-  search_docs: 1500
-  get_section: 2000
-  analyze_docs: 3000
-  hard_limit: 8000
+    default_mode: "compact"
+    search_docs: 1500
+    get_section: 2000
+    analyze_docs: 3000
+    hard_limit: 8000
 analysis:
-  max_reference_depth: 3
-  requirement_patterns:
-    - "REQ-[A-Z]+-[0-9]+"
-    - "FR-[0-9]+"
-    - "NFR-[0-9]+"
+    max_reference_depth: 3
+    requirement_patterns:
+        - "REQ-[A-Z]+-[0-9]+"
+        - "FR-[0-9]+"
+        - "NFR-[0-9]+"
 diagrams:
-  enabled: true
-  languages:
-    - "mermaid"
-    - "plantuml"
-  default_detail: "compact"
-  include_expansion: false
+    enabled: true
+    languages:
+        - "mermaid"
+        - "plantuml"
+        - "puml"
+    default_detail: "compact"
+    include_expansion: false
 cache:
-  enabled: true
-  max_entries: 1000
+    enabled: true
+    max_entries: 1000
 security:
-  max_file_bytes: 2097152
+    max_file_bytes: 2097152

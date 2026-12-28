@@ -23,13 +23,18 @@ def _encode_section_cursor(offset: int) -> str:
 
 
 def _decode_section_cursor(cursor: str | None) -> int:
-    if not cursor:
+    if cursor is None or cursor == "":
         return 0
     try:
         decoded = json.loads(base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8"))
-        return max(0, int(decoded.get("o", 0)))
-    except (ValueError, KeyError, TypeError):
-        return 0
+        if not isinstance(decoded, dict) or "o" not in decoded:
+            raise ValueError("Invalid cursor")
+        offset = int(decoded["o"])
+    except (ValueError, KeyError, TypeError, UnicodeError) as exc:
+        raise ValueError("Invalid cursor") from exc
+    if offset < 0:
+        raise ValueError("Invalid cursor")
+    return offset
 
 
 class MarkdownAnalysisService:
@@ -112,6 +117,11 @@ class MarkdownAnalysisService:
         detail = diagram_detail or self.config.diagrams.default_detail
         if detail not in {"compact", "structure", "source"}:
             return {"status": "error", "error": "diagram_detail must be compact, structure, or source"}
+        try:
+            offset = _decode_section_cursor(cursor)
+        except ValueError:
+            return {"status": "error", "error": "Invalid cursor"}
+
         budget = clamp_budget(
             max_tokens,
             self.config.tokens.get_section,
@@ -139,14 +149,14 @@ class MarkdownAnalysisService:
         full_text, start_line, end_line = self._collect_section_span(
             doc.sections, target_idx, include_children, doc.lines
         )
-        diagrams = [
+        all_diagrams = [
             diag.to_output(detail=detail)
             for diag in doc.diagrams
             if start_line <= diag.start_line <= end_line
         ]
 
-        # Reserve overhead for JSON envelope and diagrams metadata before slicing content.
-        envelope_probe: dict[str, object] = {
+        # Enforce token budget across both diagrams metadata and section content.
+        base_envelope: dict[str, object] = {
             "status": "ok",
             "file": doc.file_path,
             "section": {
@@ -156,14 +166,28 @@ class MarkdownAnalysisService:
                 "end_line": end_line,
                 "content": "",
             },
-            "diagrams": diagrams,
+            "diagrams": [],
             "truncated": True,
             "next_cursor": _encode_section_cursor(999999),
         }
-        content_budget = max(50, budget - estimate_json_tokens(envelope_probe))
-        offset = _decode_section_cursor(cursor)
+        diagrams: list[dict[str, object]] = []
+        diagrams_truncated = False
+        min_content_reserve = min(80, max(20, budget // 3))
+        for diag_item in all_diagrams:
+            probe_diagrams = [*diagrams, diag_item]
+            probe = {**base_envelope, "diagrams": probe_diagrams}
+            if estimate_json_tokens(probe) + min_content_reserve > budget:
+                diagrams_truncated = True
+                break
+            diagrams.append(diag_item)
+
+        envelope_probe = {**base_envelope, "diagrams": diagrams}
+        if diagrams_truncated:
+            envelope_probe["diagrams_truncated"] = True
+        content_budget = max(1, budget - estimate_json_tokens(envelope_probe))
         chunk, next_offset = slice_text_by_blocks(full_text, content_budget, offset)
-        return {
+
+        response: dict[str, object] = {
             "status": "ok",
             "file": doc.file_path,
             "section": {
@@ -174,9 +198,12 @@ class MarkdownAnalysisService:
                 "content": chunk,
             },
             "diagrams": diagrams,
-            "truncated": next_offset is not None,
+            "truncated": next_offset is not None or diagrams_truncated,
             "next_cursor": _encode_section_cursor(next_offset) if next_offset is not None else None,
         }
+        if diagrams_truncated:
+            response["diagrams_truncated"] = True
+        return response
 
     def analyze_docs(
         self,
@@ -186,6 +213,7 @@ class MarkdownAnalysisService:
         max_depth: int = 1,
         diagram_detail: str | None = None,
         max_tokens: int | None = None,
+        cursor: str | None = None,
     ) -> dict[str, object]:
         try:
             depth = int(max_depth)
@@ -206,6 +234,7 @@ class MarkdownAnalysisService:
                 max_depth=depth,
                 diagram_detail=detail,
                 max_tokens=budget,
+                cursor=cursor,
             )
         except ValueError as exc:
             return {"status": "error", "error": str(exc)}
@@ -221,11 +250,11 @@ def create_mcp_server(service: MarkdownAnalysisService):
     def search_docs(
         query: str,
         paths: list[str] | None = None,
-        mode: str = "hybrid",
+        mode: str | None = None,
         max_results: int = 10,
-        max_tokens: int = 1500,
+        max_tokens: int | None = None,
         include_content: bool = False,
-        output_mode: str = "compact",
+        output_mode: str | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
         """Search Markdown headings, sections, filenames, requirement IDs, and diagram elements."""
@@ -244,9 +273,9 @@ def create_mcp_server(service: MarkdownAnalysisService):
     def get_section(
         file: str,
         section_id: str,
-        max_tokens: int = 2000,
+        max_tokens: int | None = None,
         include_children: bool = True,
-        diagram_detail: str = "compact",
+        diagram_detail: str | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
         """Fetch raw Markdown content for a section_id returned by search_docs."""
@@ -265,8 +294,9 @@ def create_mcp_server(service: MarkdownAnalysisService):
         paths: list[str] | None = None,
         analysis: list[str] | None = None,
         max_depth: int = 1,
-        diagram_detail: str = "compact",
-        max_tokens: int = 3000,
+        diagram_detail: str | None = None,
+        max_tokens: int | None = None,
+        cursor: str | None = None,
     ) -> dict[str, object]:
         """Run structural analysis: related_sections, references, constraints, and diagrams."""
         return service.analyze_docs(
@@ -276,6 +306,7 @@ def create_mcp_server(service: MarkdownAnalysisService):
             max_depth=max_depth,
             diagram_detail=diagram_detail,
             max_tokens=max_tokens,
+            cursor=cursor,
         )
 
     return mcp

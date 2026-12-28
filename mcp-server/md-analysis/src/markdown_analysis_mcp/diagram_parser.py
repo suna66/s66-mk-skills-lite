@@ -19,18 +19,16 @@ _MERMAID_NODE_RE = re.compile(
     r"\((.*?)\)"
     r")?\s*$"
 )
-_MERMAID_EDGE_RE = re.compile(
-    r"^\s*(.+?)\s*(?:--+>|==+>|-\.+->|-->|---|-\.-|==>)\s*(?:\|([^|]+)\|\s*)?(.+?)\s*$"
+_MERMAID_EDGE_SPLIT_RE = re.compile(
+    r"\s*(?:--\s+([^->]+?)\s+-->|(?:--+>|==+>|-\.+->|-->|---|-\.-|==>)(?:\s*\|([^|]+)\|)?)\s*"
 )
-_MERMAID_EDGE_INLINE_LABEL_RE = re.compile(
-    r"^\s*(.+?)\s*--\s*([^->]+?)\s*-->\s*(.+?)\s*$"
-)
+_MERMAID_CLASS_STMT_RE = re.compile(r"^class\s+[A-Za-z0-9_,.-]+\s+[A-Za-z0-9_.-]+\s*$")
 _MERMAID_SEQ_PARTICIPANT_RE = re.compile(
     r"^\s*(?:participant|actor)\s+([A-Za-z0-9_.-]+)(?:\s+as\s+(.+))?\s*$",
     re.IGNORECASE,
 )
 _MERMAID_SEQ_MSG_RE = re.compile(
-    r"^\s*([A-Za-z0-9_.-]+?)\s*(-->>|->>|-->|->|-\)|--x|-x)\s*([A-Za-z0-9_.-]+)\s*:\s*(.+?)\s*$"
+    r"^\s*([A-Za-z0-9_.-]+?)\s*(-->>|->>|-->|->|-\)|--x|-x)[+-]?\s*([A-Za-z0-9_.-]+)\s*:\s*(.+?)\s*$"
 )
 _MERMAID_CLASS_DECL_RE = re.compile(r"^\s*class\s+([A-Za-z0-9_.-]+)(?:\s*\{)?\s*$")
 _MERMAID_CLASS_REL_RE = re.compile(
@@ -48,7 +46,14 @@ _PUML_SEQ_MSG_RE = re.compile(
     r"([A-Za-z0-9_.-]+|\"[^\"]+\")\s*:\s*(.+?)\s*$"
 )
 _PUML_CLASS_DECL_RE = re.compile(
-    r"^\s*(?:abstract\s+)?(?:class|interface|enum)\s+\"?([A-Za-z0-9_.-]+)\"?(?:\s*\{)?\s*$"
+    r"^\s*(?:abstract\s+)?(?:class|interface|enum)\s+\"?([A-Za-z0-9_.-]+)\"?"
+    r"(?:\s*<<[^>]+>>)?(?:\s+(?:extends|implements)\s+[A-Za-z0-9_.,\s-]+)?(?:\s*\{)?\s*$"
+)
+_PUML_UNSUPPORTED_RE = re.compile(
+    r"(?:^\s*\[\*\]\s*[-.]*>|[-.]*>\s*\[\*\]\s*$|"
+    r"^\s*(?:state|component|usecase|node|cloud|artifact|rectangle|storage|card|folder|frame)\s+|"
+    r"^\s*\[[^\]]+\]\s*[-.]*>)",
+    re.IGNORECASE,
 )
 _PUML_INCLUDE_RE = re.compile(r"^\s*!(?:include|include_once|include_many|includesub)\b", re.IGNORECASE)
 
@@ -78,6 +83,29 @@ def _parse_mermaid_node_token(raw: str, labels: dict[str, str]) -> str:
     return labels.get(node_id, node_id)
 
 
+def _split_mermaid_chain(line: str) -> list[tuple[str, str, str]]:
+    """Split a Mermaid flowchart line (including chained A --> B --> C) into (src, label, dst) triples."""
+    matches = list(_MERMAID_EDGE_SPLIT_RE.finditer(line))
+    if not matches:
+        return []
+    triples: list[tuple[str, str, str]] = []
+    pos = 0
+    segments: list[str] = []
+    labels: list[str] = []
+    for m in matches:
+        segments.append(line[pos : m.start()].strip())
+        lbl = (m.group(1) or m.group(2) or "").strip()
+        labels.append(lbl)
+        pos = m.end()
+    segments.append(line[pos:].strip())
+    for idx, lbl in enumerate(labels):
+        src = segments[idx]
+        dst = segments[idx + 1]
+        if src and dst:
+            triples.append((src, lbl, dst))
+    return triples
+
+
 def _parse_mermaid_flowchart(source: str) -> tuple[list[str], list[dict[str, str]], dict[str, object]]:
     labels: dict[str, str] = {}
     nodes: list[str] = []
@@ -90,28 +118,24 @@ def _parse_mermaid_flowchart(source: str) -> tuple[list[str], list[dict[str, str
             continue
         if re.match(r"^(?:flowchart|graph)\s+\S+", line, re.IGNORECASE):
             continue
-        if line.startswith(("subgraph ", "end", "classDef ", "class ", "style ", "linkStyle ")):
+        if (
+            line == "end"
+            or line.startswith(("subgraph ", "classDef ", "style ", "linkStyle ", "direction "))
+            or _MERMAID_CLASS_STMT_RE.match(line)
+        ):
             continue
 
-        inline = _MERMAID_EDGE_INLINE_LABEL_RE.match(line)
-        edge_match = _MERMAID_EDGE_RE.match(line)
-        if inline:
-            src = _parse_mermaid_node_token(inline.group(1), labels)
-            label = inline.group(2).strip()
-            dst = _parse_mermaid_node_token(inline.group(3), labels)
-            _add_unique(nodes, seen_nodes, src)
-            _add_unique(nodes, seen_nodes, dst)
-            edges.append({"from": src, "to": dst, "label": label})
-        elif edge_match:
-            src = _parse_mermaid_node_token(edge_match.group(1), labels)
-            label = (edge_match.group(2) or "").strip()
-            dst = _parse_mermaid_node_token(edge_match.group(3), labels)
-            _add_unique(nodes, seen_nodes, src)
-            _add_unique(nodes, seen_nodes, dst)
-            edge: dict[str, str] = {"from": src, "to": dst}
-            if label:
-                edge["label"] = label
-            edges.append(edge)
+        triples = _split_mermaid_chain(line)
+        if triples:
+            for raw_src, label, raw_dst in triples:
+                src = _parse_mermaid_node_token(raw_src, labels)
+                dst = _parse_mermaid_node_token(raw_dst, labels)
+                _add_unique(nodes, seen_nodes, src)
+                _add_unique(nodes, seen_nodes, dst)
+                edge: dict[str, str] = {"from": src, "to": dst}
+                if label:
+                    edge["label"] = label
+                edges.append(edge)
         else:
             node_label = _parse_mermaid_node_token(line, labels)
             if node_label != line or re.match(r"^[A-Za-z0-9_.-]+$", line):
@@ -254,6 +278,8 @@ def _detect_plantuml_type(source: str) -> str:
         line = raw_line.strip()
         if not line or line.startswith(("'", "@startuml", "@enduml")):
             continue
+        if _PUML_UNSUPPORTED_RE.search(line):
+            return "unknown"
         if _PUML_CLASS_DECL_RE.match(line):
             has_class = True
         elif _PUML_PARTICIPANT_RE.match(line) or _PUML_SEQ_MSG_RE.match(line):
@@ -277,6 +303,8 @@ def parse_diagram(
 ) -> DiagramRecord:
     """Parse a Mermaid or PlantUML fenced block without executing preprocessors."""
     lang = language.lower().strip()
+    if lang == "puml":
+        lang = "plantuml"
     source_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
     diagram_id = f"diag-{hashlib.sha256(f'{file_path}:{file_hash}:{start_line}:{source_hash}'.encode('utf-8')).hexdigest()[:8]}"
     warnings: list[str] = []

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import tomllib
 from collections.abc import Iterator
+from fnmatch import fnmatch
 from pathlib import Path
 
 EXCLUDED_DIRS = frozenset({
@@ -18,10 +19,20 @@ EXCLUDED_DIRS = frozenset({
     ".pytest_cache",
     ".ruff_cache",
     ".mypy_cache",
+    "tests",
+    "evaluation",
 })
 EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo"})
-COPILOT_CONFIG_PATH = Path(".github/mcp.json")
-ANTIGRAVITY_CONFIG_PATH = Path(".agents/mcp-config.json")
+EXCLUDED_FILE_PATTERNS = (
+    "test_*.py",
+    "*_test.py",
+    ".DS_Store",
+    "Thumbs.db",
+    "md-analysis.md",
+)
+COPILOT_CLI_CONFIG_PATH = Path(".github/mcp.json")
+VSCODE_CONFIG_PATH = Path(".vscode/mcp.json")
+ANTIGRAVITY_CONFIG_PATH = Path(".agents/mcp_config.json")
 
 
 class McpGenError(Exception):
@@ -34,7 +45,7 @@ def path_status(path: Path) -> os.stat_result | None:
     except FileNotFoundError:
         return None
     if stat.S_ISLNK(status.st_mode) or (
-        getattr(status, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        getattr(status, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
     ):
         raise McpGenError(f"refusing linked path: {path}")
     return status
@@ -44,11 +55,20 @@ def is_excluded_dir(name: str) -> bool:
     return name in EXCLUDED_DIRS or name.endswith(".egg-info")
 
 
+def is_excluded_file(path: Path) -> bool:
+    if path.suffix in EXCLUDED_SUFFIXES:
+        return True
+    return any(fnmatch(path.name, pat) for pat in EXCLUDED_FILE_PATTERNS)
+
+
 def is_mcp_bundle(directory: Path) -> bool:
     """Return True when directory looks like an MCP server bundle."""
     if (directory / "pyproject.toml").is_file():
         return True
-    return any(p.is_file() and p.suffix == ".py" for p in directory.iterdir())
+    return any(
+        p.is_file() and p.suffix == ".py" and not is_excluded_file(p)
+        for p in directory.iterdir()
+    )
 
 
 def bundle_files(directory: Path) -> Iterator[Path]:
@@ -61,7 +81,7 @@ def bundle_files(directory: Path) -> Iterator[Path]:
                 continue
             yield from bundle_files(path)
         elif stat.S_ISREG(status.st_mode):
-            if path.suffix in EXCLUDED_SUFFIXES:
+            if is_excluded_file(path):
                 continue
             yield path
         else:
@@ -84,14 +104,23 @@ def discover_bundles(source_dir: Path) -> list[Path]:
     return bundles
 
 
+def _is_windows_drive_path(path_str: str) -> bool:
+    return len(path_str) >= 2 and path_str[1] == ":" and path_str[0].isalpha()
+
+
 def validate_target_dir(target_dir: str) -> Path:
     cleaned = target_dir.replace("\\", "/").strip()
-    if not cleaned:
+    if not cleaned or "\x00" in cleaned:
         raise McpGenError("target directory must not be empty")
+    if _is_windows_drive_path(cleaned):
+        raise McpGenError(f"target directory must be a safe relative path: {target_dir!r}")
     rel = Path(cleaned)
     if rel.is_absolute() or any(part == ".." for part in rel.parts):
         raise McpGenError(f"target directory must be a safe relative path: {target_dir!r}")
-    return rel
+    clean_parts = [part for part in rel.parts if part not in {"", "."}]
+    if not clean_parts:
+        raise McpGenError(f"target directory must be a subdirectory, not project root: {target_dir!r}")
+    return Path(*clean_parts)
 
 
 def build_server_args(bundle: Path, target_dir: Path) -> list[str]:
@@ -101,19 +130,32 @@ def build_server_args(bundle: Path, target_dir: Path) -> list[str]:
     if pyproject.is_file():
         with pyproject.open("rb") as handle:
             data = tomllib.load(handle)
+        mcp_gen_cfg = data.get("tool", {}).get("mcp-gen", {})
+        if not isinstance(mcp_gen_cfg, dict):
+            mcp_gen_cfg = {}
         scripts = data.get("project", {}).get("scripts", {})
         if isinstance(scripts, dict) and scripts:
-            script_name = sorted(scripts.keys())[0]
+            preferred_script = mcp_gen_cfg.get("script")
+            if isinstance(preferred_script, str) and preferred_script in scripts:
+                script_name = preferred_script
+            else:
+                script_name = sorted(scripts.keys())[0]
             args = ["run", "--project", rel_bundle, str(script_name)]
-            if bundle.name == "md-analysis":
-                args.extend(["--root", "."])
+            extra_args = mcp_gen_cfg.get("extra-args", [])
+            if isinstance(extra_args, list):
+                for item in extra_args:
+                    args.append(str(item).replace("{bundle_dir}", rel_bundle))
             return args
     py_files = sorted(
-        p for p in bundle.iterdir() if p.is_file() and p.suffix == ".py" and not p.name.startswith("test_")
+        p for p in bundle.iterdir()
+        if p.is_file() and p.suffix == ".py" and not is_excluded_file(p)
     )
     if not py_files:
         raise McpGenError(f"no runnable Python entrypoint found in {bundle}")
-    preferred = next((p for p in py_files if p.name.endswith("_mcp.py") or p.name == "server.py"), py_files[0])
+    preferred = next(
+        (p for p in py_files if p.name.endswith("_mcp.py") or p.name == "server.py"),
+        py_files[0],
+    )
     return ["run", "--script", f"{rel_bundle}/{preferred.name}"]
 
 
@@ -229,11 +271,18 @@ def plan_mcp_copies(
             elif destination.read_bytes() != content:
                 actions.append(("UPDATE", relative, content))
 
-    copilot_entries: dict[str, dict[str, object]] = {}
+    copilot_cli_entries: dict[str, dict[str, object]] = {}
+    vscode_entries: dict[str, dict[str, object]] = {}
     antigravity_entries: dict[str, dict[str, object]] = {}
     for bundle in chosen:
         server_args = build_server_args(bundle, target_dir)
-        copilot_entries[bundle.name] = {
+        copilot_cli_entries[bundle.name] = {
+            "type": "stdio",
+            "command": "uv",
+            "args": server_args,
+            "tools": ["*"],
+        }
+        vscode_entries[bundle.name] = {
             "type": "stdio",
             "command": "uv",
             "args": server_args,
@@ -244,7 +293,8 @@ def plan_mcp_copies(
         }
 
     for cfg_path, top_key, entries in (
-        (COPILOT_CONFIG_PATH, "servers", copilot_entries),
+        (COPILOT_CLI_CONFIG_PATH, "mcpServers", copilot_cli_entries),
+        (VSCODE_CONFIG_PATH, "servers", vscode_entries),
         (ANTIGRAVITY_CONFIG_PATH, "mcpServers", antigravity_entries),
     ):
         planned = plan_config_file(output_root, cfg_path, top_key, entries)
@@ -252,6 +302,20 @@ def plan_mcp_copies(
             actions.append(planned)
 
     return actions, [b.name for b in chosen]
+
+
+def write_atomic(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tempname = tempfile.mkstemp(prefix=".mcp-gen-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+        if os.name != "nt":
+            os.chmod(tempname, 0o644)
+        os.replace(tempname, path)
+    finally:
+        if os.path.exists(tempname):
+            os.unlink(tempname)
 
 
 def run(argv: list[str] | None = None) -> int:
@@ -336,16 +400,7 @@ def run(argv: list[str] | None = None) -> int:
             return 0
 
         for _, relative, content in actions:
-            path = output_root / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            fd, tempname = tempfile.mkstemp(prefix=".mcp-gen-", dir=path.parent)
-            try:
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(content)
-                os.replace(tempname, path)
-            finally:
-                if os.path.exists(tempname):
-                    os.unlink(tempname)
+            write_atomic(output_root / relative, content)
 
         if args.verbose:
             print(

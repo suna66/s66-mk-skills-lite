@@ -4,11 +4,12 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Generated agent files (when running rule-gen inside this repo)
+# Generated agent files (when running rule-gen / mcp-gen inside this repo)
 .github/
 .agents/
 .claude/
 .mcp/
+.vscode/mcp.json
 
 
 # Local mk-tester / mk-design ephemeral artifacts

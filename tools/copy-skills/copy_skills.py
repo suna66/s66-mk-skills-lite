@@ -14,6 +14,10 @@ from pathlib import Path
 DEFAULT_DIRS = (".github", ".agents")
 SKIP_NAMES = {"__pycache__", ".DS_Store"}
 SKIP_SUFFIXES = {".pyc", ".pyo"}
+SKIP_RELATIVE_PATHS = frozenset({
+    Path(".github/mcp.json"),
+    Path(".agents/mcp_config.json"),
+})
 
 
 class CopyError(Exception):
@@ -76,6 +80,8 @@ def plan_copies(
 
         for file_path in iter_regular_files(src_dir):
             relative = file_path.relative_to(source_root)
+            if relative in SKIP_RELATIVE_PATHS:
+                continue
             content = file_path.read_bytes()
 
             for parent in reversed(relative.parents):

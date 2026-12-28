@@ -35,6 +35,26 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(doc.sections[0].end_line, 8)
         self.assertEqual(doc.sections[1].start_line, 7)
         self.assertEqual(doc.sections[1].end_line, 8)
+        # Parent search_text excludes child section body to avoid duplicate hits.
+        self.assertNotIn("body", doc.sections[0].search_text)
+        self.assertIn("body", doc.sections[1].search_text)
+        self.assertEqual(doc.fence_ranges, ((3, 6),))
+
+    def test_preserves_preamble_before_first_heading(self) -> None:
+        md = "---\ntitle: Auth\n---\nREQ-PRE-001 preamble note\n# Main\nbody\n"
+        doc = parse_document(
+            file_path="doc/spec/pre.md",
+            raw_text=md,
+            mtime_ns=1,
+            file_size=len(md),
+            config=self.config,
+        )
+        self.assertEqual(len(doc.sections), 2)
+        self.assertEqual(doc.sections[0].level, 0)
+        self.assertEqual(doc.sections[0].start_line, 1)
+        self.assertEqual(doc.sections[0].end_line, 4)
+        self.assertIn("REQ-PRE-001", doc.sections[0].requirement_ids)
+        self.assertEqual(doc.sections[1].heading, "Main")
 
     def test_duplicate_headings_have_distinct_ids(self) -> None:
         md = "## Notes\nfirst\n\n## Notes\nsecond\n"

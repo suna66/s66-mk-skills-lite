@@ -153,9 +153,33 @@ def parse_document(
             )
         )
     else:
+        title = headings[0][2]
+        # Preserve non-empty preamble content (e.g., YAML frontmatter or intro) before first heading.
+        first_heading_line = headings[0][0]
+        if first_heading_line > 1:
+            preamble_lines = lines[: first_heading_line - 1]
+            if any(line.strip() for line in preamble_lines):
+                preamble_heading = f"{file_path.rsplit('/', 1)[-1]} (preamble)"
+                preamble_content = "\n".join(preamble_lines)
+                preamble_id = _make_section_id(file_path, file_hash, preamble_heading, 0, 1)
+                sections.append(
+                    SectionRecord(
+                        section_id=preamble_id,
+                        file_path=file_path,
+                        heading=preamble_heading,
+                        level=0,
+                        start_line=1,
+                        end_line=first_heading_line - 1,
+                        content_hash=hashlib.sha256(preamble_content.encode("utf-8")).hexdigest()[:12],
+                        parent_id=None,
+                        content=preamble_content,
+                        search_text=f"{file_path}\n{preamble_content}",
+                        requirement_ids=_extract_requirement_ids(preamble_content, req_patterns),
+                    )
+                )
+
         # Track parent section IDs via a level stack.
         stack: list[tuple[int, str]] = []
-        title = headings[0][2]
         for i, (start_line, level, heading_text) in enumerate(headings):
             end_line = total_lines
             for next_line, next_level, _ in headings[i + 1 :]:
@@ -163,6 +187,11 @@ def parse_document(
                     end_line = next_line - 1
                     break
             end_line = max(start_line, end_line)
+            # Use direct body (before any child heading) for search_text to avoid
+            # duplicate hits and BM25 document-frequency skew across nested headings.
+            direct_end = headings[i + 1][0] - 1 if i + 1 < len(headings) else total_lines
+            direct_end = max(start_line, min(end_line, direct_end))
+
             occ = heading_counts.get(heading_text, 0)
             heading_counts[heading_text] = occ + 1
             sec_id = _make_section_id(file_path, file_hash, heading_text, occ, start_line)
@@ -173,7 +202,8 @@ def parse_document(
             stack.append((level, sec_id))
 
             content = "\n".join(lines[start_line - 1 : end_line])
-            req_ids = _extract_requirement_ids(content, req_patterns)
+            own_content = "\n".join(lines[start_line - 1 : direct_end])
+            req_ids = _extract_requirement_ids(own_content, req_patterns)
             sections.append(
                 SectionRecord(
                     section_id=sec_id,
@@ -185,7 +215,7 @@ def parse_document(
                     content_hash=hashlib.sha256(content.encode("utf-8")).hexdigest()[:12],
                     parent_id=parent_id,
                     content=content,
-                    search_text=f"{file_path}\n{heading_text}\n{content}",
+                    search_text=f"{file_path}\n{heading_text}\n{own_content}",
                     requirement_ids=req_ids,
                 )
             )
@@ -202,6 +232,8 @@ def parse_document(
     diagram_terms_by_section: dict[str, list[str]] = {}
     if config.diagrams.enabled:
         allowed_langs = set(config.diagrams.languages)
+        if "plantuml" in allowed_langs:
+            allowed_langs.add("puml")
         for f_start, f_end, f_lang, f_body in fences:
             if f_lang in allowed_langs:
                 owner = _find_owner_section(f_start)
@@ -243,7 +275,7 @@ def parse_document(
         sections = updated_sections
 
     # Extract Markdown links and requirement ID references outside code fences.
-    fence_ranges = [(s, e) for s, e, _, _ in fences]
+    fence_ranges = tuple((s, e) for s, e, _, _ in fences)
 
     def _in_fence(line_no: int) -> bool:
         return any(s <= line_no <= e for s, e in fence_ranges)
@@ -289,4 +321,5 @@ def parse_document(
         references=tuple(references),
         diagrams=tuple(diagrams),
         lines=tuple(lines),
+        fence_ranges=fence_ranges,
     )

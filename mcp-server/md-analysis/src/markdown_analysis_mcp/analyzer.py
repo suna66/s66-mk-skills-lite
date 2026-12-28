@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import re
 
 from markdown_analysis_mcp.indexer import DocumentIndex
@@ -18,13 +20,39 @@ _CONSTRAINT_RE = re.compile(
 )
 
 
+def _encode_analysis_cursor(offset: int) -> str:
+    payload = json.dumps({"o": offset}, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(payload).decode("ascii")
+
+
+def _decode_analysis_cursor(cursor: str | None) -> int:
+    if cursor is None or cursor == "":
+        return 0
+    try:
+        decoded = json.loads(base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8"))
+        if not isinstance(decoded, dict) or "o" not in decoded:
+            raise ValueError("Invalid cursor")
+        offset = int(decoded["o"])
+    except (ValueError, KeyError, TypeError, UnicodeError) as exc:
+        raise ValueError("Invalid cursor") from exc
+    if offset < 0:
+        raise ValueError("Invalid cursor")
+    return offset
+
+
+def _line_in_fences(line_no: int, fence_ranges: tuple[tuple[int, int], ...]) -> bool:
+    return any(start <= line_no <= end for start, end in fence_ranges)
+
+
 def extract_constraints(docs: list[DocumentRecord], query: str) -> list[dict[str, object]]:
-    """Extract rule-based constraint candidate lines without LLM summarization."""
+    """Extract rule-based constraint candidate lines outside code fences."""
     q_lower = query.strip().casefold()
     results: list[dict[str, object]] = []
     seen: set[tuple[str, int, str]] = set()
     for doc in docs:
         for line_no, raw_line in enumerate(doc.lines, start=1):
+            if _line_in_fences(line_no, doc.fence_ranges):
+                continue
             text = raw_line.strip()
             if not text or not _CONSTRAINT_RE.search(text):
                 continue
@@ -57,6 +85,7 @@ def analyze_documents(
     max_depth: int = 1,
     diagram_detail: str = "compact",
     max_tokens: int = 3000,
+    cursor: str | None = None,
 ) -> dict[str, object]:
     """Run structural analysis across Markdown files within the output token budget."""
     clean_query = query.strip()
@@ -64,6 +93,11 @@ def analyze_documents(
         return {"status": "error", "error": "query must not be empty"}
     if diagram_detail not in {"compact", "structure", "source"}:
         return {"status": "error", "error": "diagram_detail must be compact, structure, or source"}
+
+    try:
+        offset = _decode_analysis_cursor(cursor)
+    except ValueError:
+        return {"status": "error", "error": "Invalid cursor"}
 
     requested = set(analysis) if analysis else {"related_sections"}
     unknown = requested - _VALID_ANALYSIS
@@ -79,7 +113,7 @@ def analyze_documents(
         clean_query,
         mode=index.config.search.default_mode,
         max_results=min(20, index.config.search.max_results),
-        max_tokens=max_tokens,
+        max_tokens=index.config.tokens.search_hard_limit,
         output_mode="compact",
     )
     matched_sections = search_res.get("results", []) if search_res.get("status") == "ok" else []
@@ -121,6 +155,17 @@ def analyze_documents(
                 }
             )
 
+    # Flatten prioritized items so cursor pagination works consistently across buckets.
+    stream: list[tuple[str, dict[str, object]]] = []
+    for bucket_name, items in (
+        ("sections", sections_out),
+        ("references", references_out),
+        ("constraints", constraints_out),
+        ("diagrams", diagrams_out),
+    ):
+        for item in items:
+            stream.append((bucket_name, item))
+
     payload: dict[str, object] = {
         "status": "ok",
         "query": clean_query,
@@ -131,6 +176,10 @@ def analyze_documents(
             "references_found": len(references_out),
             "constraints_found": len(constraints_out),
             "diagrams_found": len(diagrams_out),
+            "returned_sections": 0,
+            "returned_references": 0,
+            "returned_constraints": 0,
+            "returned_diagrams": 0,
         },
         "sections": [],
         "constraints": [],
@@ -142,23 +191,24 @@ def analyze_documents(
     if errors:
         payload["skipped_files"] = errors[:10]
 
-    # Incrementally pack items in priority order within max_tokens.
-    truncated = False
-    buckets: list[tuple[str, list[dict[str, object]]]] = [
-        ("sections", sections_out),
-        ("references", references_out),
-        ("constraints", constraints_out),
-        ("diagrams", diagrams_out),
-    ]
-    for bucket_name, items in buckets:
+    consumed = 0
+    for bucket_name, item in stream[offset:]:
         target_list: list[dict[str, object]] = payload[bucket_name]  # type: ignore[assignment]
-        for item in items:
-            target_list.append(item)
-            payload["truncated"] = True
-            if estimate_json_tokens(payload) > max_tokens:
-                target_list.pop()
-                truncated = True
-                break
-        payload["truncated"] = truncated
+        target_list.append(item)
+        payload["truncated"] = True
+        payload["next_cursor"] = _encode_analysis_cursor(offset + consumed + 1)
+        if consumed > 0 and estimate_json_tokens(payload) > max_tokens:
+            target_list.pop()
+            break
+        consumed += 1
 
+    next_offset = offset + consumed
+    has_more = next_offset < len(stream)
+    summary: dict[str, int] = payload["summary"]  # type: ignore[assignment]
+    summary["returned_sections"] = len(payload["sections"])  # type: ignore[arg-type]
+    summary["returned_references"] = len(payload["references"])  # type: ignore[arg-type]
+    summary["returned_constraints"] = len(payload["constraints"])  # type: ignore[arg-type]
+    summary["returned_diagrams"] = len(payload["diagrams"])  # type: ignore[arg-type]
+    payload["truncated"] = has_more
+    payload["next_cursor"] = _encode_analysis_cursor(next_offset) if has_more else None
     return payload

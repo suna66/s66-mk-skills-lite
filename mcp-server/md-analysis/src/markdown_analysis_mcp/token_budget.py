@@ -2,19 +2,46 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
+import tempfile
 
-try:
-    import tiktoken
+_CL100K_BLOB_URL = "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
 
-    _ENCODER = tiktoken.get_encoding("cl100k_base")
-except (ImportError, KeyError, OSError, ValueError):
-    _ENCODER = None
+
+def _has_local_tiktoken_cache() -> bool:
+    """Return True if the cl100k_base BPE file is already cached locally."""
+    if os.environ.get("MD_ANALYSIS_ALLOW_TIKTOKEN_DOWNLOAD") == "1":
+        return True
+    cache_dir = (
+        os.environ.get("TIKTOKEN_CACHE_DIR")
+        or os.environ.get("DATA_GYM_CACHE_DIR")
+        or os.path.join(tempfile.gettempdir(), "data-gym-cache")
+    )
+    if not cache_dir:
+        return False
+    cache_key = hashlib.sha1(_CL100K_BLOB_URL.encode("utf-8")).hexdigest()
+    return os.path.isfile(os.path.join(cache_dir, cache_key))
+
+
+def _load_encoder():
+    if not _has_local_tiktoken_cache():
+        return None
+    try:
+        import tiktoken
+
+        return tiktoken.get_encoding("cl100k_base")
+    except (ImportError, KeyError, OSError, ValueError):
+        return None
+
+
+_ENCODER = _load_encoder()
 
 
 def estimate_tokens(text: str) -> int:
-    """Estimate token count using tiktoken when available, else a CJK-aware heuristic."""
+    """Estimate token count using tiktoken when locally cached, else a CJK-aware heuristic."""
     if not text:
         return 0
     if _ENCODER is not None:

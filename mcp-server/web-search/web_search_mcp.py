@@ -2,11 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "mcp>=1.9.0,<2",
-#   "ddgs",
-#   "httpx",
-#   "trafilatura",
-#   "cachetools",
-#   "rank-bm25",
+#   "ddgs>=7.0.0,<10",
+#   "httpx>=0.27.0,<1",
+#   "trafilatura>=1.12.0,<3",
+#   "cachetools>=5.3.0,<7",
+#   "rank-bm25>=0.2.2,<1",
 # ]
 # ///
 """Compact web search and query-focused page reader for MCP (stdio)."""
@@ -62,10 +62,11 @@ def _short(text: object, limit: int) -> str:
 
 
 def get_proxy_config() -> tuple[str | None, bool]:
-    """Resolve (proxy_url, trust_env) from WEB_SEARCH_PROXY_MODE and WEB_SEARCH_PROXY.
+    """Resolve (proxy_url, trust_env) from WEB_SEARCH_PROXY_MODE and proxy env vars.
 
     Modes:
-      - auto (default): WEB_SEARCH_PROXY -> HTTPS_PROXY -> HTTP_PROXY.
+      - auto (default): WEB_SEARCH_PROXY -> HTTPS_PROXY -> HTTP_PROXY -> ALL_PROXY.
+        Returns (None, False) when no proxy env var is set so IP pinning stays active.
       - proxy: requires WEB_SEARCH_PROXY; fails fast when missing.
       - direct: disables explicit proxy and environment proxy lookup.
     """
@@ -84,9 +85,11 @@ def get_proxy_config() -> tuple[str | None, bool]:
             or os.getenv("https_proxy")
             or os.getenv("HTTP_PROXY")
             or os.getenv("http_proxy")
+            or os.getenv("ALL_PROXY")
+            or os.getenv("all_proxy")
         )
         proxy = proxy.strip() if proxy else None
-        return proxy or None, not bool(proxy)
+        return proxy or None, False
     raise ValueError(f"Invalid WEB_SEARCH_PROXY_MODE: {mode}")
 
 
@@ -140,7 +143,8 @@ def _normalize_url(url: str) -> str:
     return urlunsplit((parts.scheme.lower(), authority, parts.path or "/", query, ""))
 
 
-def _resolve_and_validate_url(url: str) -> tuple[str, str, int, str]:
+def _validate_url_static(url: str) -> tuple[str, str, int]:
+    """Normalize URL and reject disallowed schemes, credentials, and local/private hosts."""
     normalized = _normalize_url(url)
     parts = urlsplit(normalized)
     host = parts.hostname
@@ -149,14 +153,31 @@ def _resolve_and_validate_url(url: str) -> tuple[str, str, int, str]:
     if _is_disallowed_host(host):
         raise ValueError("Local hostnames are blocked")
     port = parts.port or (443 if parts.scheme == "https" else 80)
+    return normalized, host, port
+
+
+def _resolve_and_validate_url(url: str) -> tuple[str, str, int, list[str]]:
+    normalized, host, port = _validate_url_static(url)
     try:
         addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
         raise ValueError("Hostname could not be resolved") from exc
     if not addresses or any(not _is_public_ip(item[4][0]) for item in addresses):
         raise ValueError("Non-public IP addresses are blocked")
-    pinned_ip = addresses[0][4][0].split("%", 1)[0]
-    return normalized, host, port, pinned_ip
+    # Deduplicate resolved public IPs and try IPv4 before IPv6 to avoid IPv6-only dead ends.
+    ipv4s: list[str] = []
+    ipv6s: list[str] = []
+    seen: set[str] = set()
+    for item in addresses:
+        ip_str = item[4][0].split("%", 1)[0]
+        if ip_str in seen:
+            continue
+        seen.add(ip_str)
+        if ":" in ip_str:
+            ipv6s.append(ip_str)
+        else:
+            ipv4s.append(ip_str)
+    return normalized, host, port, ipv4s + ipv6s
 
 
 def _validate_public_url(url: str) -> str:
@@ -202,15 +223,50 @@ def _detect_charset(raw: bytes, declared_charset: str | None, *, is_html: bool) 
     return "utf-8"
 
 
+def _read_bounded_response(response: httpx.Response, deadline: float) -> tuple[str, bool]:
+    response.raise_for_status()
+    content_type = response.headers.get("content-type", "").lower()
+    is_html = "text/html" in content_type or "application/xhtml+xml" in content_type
+    is_plain = "text/plain" in content_type
+    if not is_html and not is_plain:
+        raise ValueError("Unsupported content type")
+    content_length = response.headers.get("content-length")
+    if content_length:
+        try:
+            declared_length = int(content_length)
+        except ValueError:
+            declared_length = 0
+        if declared_length > _MAX_DOWNLOAD_BYTES:
+            raise ValueError("Page exceeds download size limit")
+    chunks: list[bytes] = []
+    total = 0
+    for chunk in response.iter_bytes():
+        if time.monotonic() >= deadline:
+            raise ValueError("Page download timed out")
+        total += len(chunk)
+        if total > _MAX_DOWNLOAD_BYTES:
+            raise ValueError("Page exceeds download size limit")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
+    charset_match = re.search(r"charset=([a-zA-Z0-9._-]+)", content_type)
+    charset = _detect_charset(
+        raw,
+        charset_match.group(1) if charset_match else None,
+        is_html=is_html,
+    )
+    return raw.decode(charset, errors="replace"), is_html
+
+
 def _fetch_content(url: str) -> tuple[str, bool]:
     """Fetch HTML or plain text while preventing SSRF, DNS rebinding, and slow downloads.
 
-    When an explicit proxy or environment proxy lookup is active, IP pinning is
-    skipped because connections are routed through the proxy.
+    When routing through a configured proxy, local DNS resolution and IP pinning are
+    skipped so corporate proxy environments without local public DNS continue to work;
+    static URL/host checks still block localhost, .local, and non-public IP literals.
     """
     current = url
     proxy, trust_env = get_proxy_config()
-    use_proxy = bool(proxy) or trust_env
+    use_proxy = bool(proxy)
     deadline = time.monotonic() + _MAX_DOWNLOAD_SECONDS
     with httpx.Client(
         proxy=proxy,
@@ -222,58 +278,52 @@ def _fetch_content(url: str) -> tuple[str, bool]:
         for _ in range(_MAX_REDIRECTS + 1):
             if time.monotonic() >= deadline:
                 raise ValueError("Page download timed out")
-            current, host, port, pinned_ip = _resolve_and_validate_url(current)
             if use_proxy:
-                request_url, headers, extensions = current, _HEADERS, {}
+                current, _, _ = _validate_url_static(current)
+                attempts: list[tuple[str, dict[str, str], dict[str, object]]] = [
+                    (current, _HEADERS, {})
+                ]
             else:
-                request_url, headers, extensions = _build_pinned_request(current, host, port, pinned_ip)
-            with client.stream("GET", request_url, headers=headers, extensions=extensions) as response:
-                if response.status_code in (301, 302, 303, 307, 308):
-                    location = response.headers.get("location")
-                    if not location:
-                        raise ValueError("Redirect without Location")
-                    current = urljoin(current, location)
+                current, host, port, pinned_ips = _resolve_and_validate_url(current)
+                attempts = [
+                    _build_pinned_request(current, host, port, ip) for ip in pinned_ips
+                ]
+
+            last_conn_err: Exception | None = None
+            redirect_to: str | None = None
+            for req_url, headers, extensions in attempts:
+                try:
+                    with client.stream("GET", req_url, headers=headers, extensions=extensions) as response:
+                        if response.status_code in (301, 302, 303, 307, 308):
+                            location = response.headers.get("location")
+                            if not location:
+                                raise ValueError("Redirect without Location")
+                            redirect_to = urljoin(current, location)
+                            break
+                        return _read_bounded_response(response, deadline)
+                except (httpx.ConnectError, httpx.ConnectTimeout, OSError) as exc:
+                    last_conn_err = exc
                     continue
-                response.raise_for_status()
-                content_type = response.headers.get("content-type", "").lower()
-                is_html = "text/html" in content_type or "application/xhtml+xml" in content_type
-                is_plain = "text/plain" in content_type
-                if not is_html and not is_plain:
-                    raise ValueError("Unsupported content type")
-                content_length = response.headers.get("content-length")
-                if content_length:
-                    try:
-                        declared_length = int(content_length)
-                    except ValueError:
-                        declared_length = 0
-                    if declared_length > _MAX_DOWNLOAD_BYTES:
-                        raise ValueError("Page exceeds download size limit")
-                chunks: list[bytes] = []
-                total = 0
-                for chunk in response.iter_bytes():
-                    if time.monotonic() >= deadline:
-                        raise ValueError("Page download timed out")
-                    total += len(chunk)
-                    if total > _MAX_DOWNLOAD_BYTES:
-                        raise ValueError("Page exceeds download size limit")
-                    chunks.append(chunk)
-                raw = b"".join(chunks)
-                charset_match = re.search(r"charset=([a-zA-Z0-9._-]+)", content_type)
-                charset = _detect_charset(
-                    raw,
-                    charset_match.group(1) if charset_match else None,
-                    is_html=is_html,
-                )
-                return raw.decode(charset, errors="replace"), is_html
+
+            if redirect_to is not None:
+                current = redirect_to
+                continue
+            if last_conn_err is not None:
+                raise last_conn_err
     raise ValueError("Too many redirects")
 
 
 def _tokens(text: str) -> list[str]:
-    """Simple multilingual tokens: ASCII words plus CJK character bigrams."""
+    """Simple multilingual tokens: ASCII words plus CJK unigrams (len=1) and bigrams."""
     text = text.lower()
     words = re.findall(r"[a-z0-9][a-z0-9_.+-]*", text)
-    cjk = re.findall(r"[\u3040-\u30ff\u3400-\u9fff]+", text)
-    return words + [seq[i:i + 2] for seq in cjk for i in range(max(0, len(seq) - 1))]
+    cjk_tokens: list[str] = []
+    for seq in re.findall(r"[\u3040-\u30ff\u3400-\u9fff]+", text):
+        if len(seq) == 1:
+            cjk_tokens.append(seq)
+        else:
+            cjk_tokens.extend(seq[i:i + 2] for i in range(len(seq) - 1))
+    return words + cjk_tokens
 
 
 def _rank_passages(text: str, query: str, limit: int) -> str:
@@ -321,6 +371,22 @@ def _classify_search_error(exc: Exception) -> tuple[str, str]:
     return "search_error", f"Search failed ({type(exc).__name__})"
 
 
+def _format_fetch_error(exc: Exception) -> str:
+    """Format fetch errors safely without leaking proxy credentials or internal host details."""
+    if isinstance(exc, ValueError):
+        return f"Page fetch failed: ValueError: {_short(exc, 180)}"
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = getattr(getattr(exc, "response", None), "status_code", "unknown")
+        return f"Page fetch failed: HTTP status {status}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "Page fetch failed: request timed out"
+    if isinstance(exc, httpx.HTTPError):
+        return f"Page fetch failed: network error ({type(exc).__name__})"
+    if isinstance(exc, (OSError, LookupError)):
+        return f"Page fetch failed ({type(exc).__name__})"
+    return f"Page fetch failed ({type(exc).__name__})"
+
+
 def _ddgs_options() -> tuple[dict[str, object], dict[str, object]]:
     """Build (client_kwargs, text_kwargs) from proxy and optional environment variables."""
     mode = os.getenv(_PROXY_MODE_ENV_VAR, "auto").strip().lower()
@@ -344,7 +410,10 @@ def _ddgs_options() -> tuple[dict[str, object], dict[str, object]]:
 
 def _silence_noisy_loggers() -> None:
     """Suppress verbose upstream logs/warnings that could pollute MCP stdio."""
-    warnings.filterwarnings("ignore")
+    warnings.filterwarnings(
+        "ignore",
+        module=r"^(ddgs|primp|trafilatura|lxml|courlan|htmldate)(\.|$)",
+    )
     for logger_name in ("ddgs", "primp", "httpx", "httpcore", "urllib3"):
         logging.getLogger(logger_name).setLevel(logging.ERROR)
 
@@ -381,7 +450,6 @@ def search_web(query: str, max_results: int = 5, detail: str = "compact") -> dic
         _LAST_SEARCH = scheduled
     if wait > 0:
         time.sleep(wait)
-    _silence_noisy_loggers()
     try:
         client_kwargs, text_kwargs = _ddgs_options()
         # Request extra results to compensate for duplicates and filtered hosts.
@@ -440,7 +508,7 @@ def fetch_page_content(url: str, query: str = "", max_chars: int = 2000,
     except (ValueError, TypeError):
         return "Error: max_chars must be an integer"
     try:
-        normalized = _validate_public_url(url)
+        normalized, _, _ = _validate_url_static(url)
         with _LOCK:
             extracted = _PAGE_CACHE.get(normalized)
         if extracted is None:
@@ -452,8 +520,9 @@ def fetch_page_content(url: str, query: str = "", max_chars: int = 2000,
                 extracted = body.strip()
             if not extracted:
                 return "No readable main content found (possibly a JavaScript-rendered page)."
-            with _LOCK:
-                _PAGE_CACHE[normalized] = extracted
+            if len(extracted) <= _PAGE_CACHE.maxsize:
+                with _LOCK:
+                    _PAGE_CACHE[normalized] = extracted
         has_query = mode == "relevant" and bool(_clean(query))
         if len(extracted) <= max_chars and not has_query:
             return extracted
@@ -466,7 +535,7 @@ def fetch_page_content(url: str, query: str = "", max_chars: int = 2000,
             return content + _TRUNCATED_SUFFIX
         return content
     except (ValueError, LookupError, httpx.HTTPError, OSError) as exc:
-        return f"Page fetch failed: {type(exc).__name__}: {_short(exc, 180)}"
+        return _format_fetch_error(exc)
     except (RuntimeError, TypeError) as exc:
         logging.warning("Page read failed: %s", type(exc).__name__)
         return f"Page fetch failed ({type(exc).__name__})"

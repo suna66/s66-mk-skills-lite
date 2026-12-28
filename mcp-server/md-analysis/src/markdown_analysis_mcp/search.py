@@ -77,14 +77,18 @@ def _encode_cursor(offset: int) -> str:
 
 
 def _decode_cursor(cursor: str | None) -> int:
-    if not cursor:
+    if cursor is None or cursor == "":
         return 0
     try:
         decoded = json.loads(base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8"))
-        offset = int(decoded.get("o", 0))
-        return max(0, offset)
-    except (ValueError, KeyError, TypeError):
-        return 0
+        if not isinstance(decoded, dict) or "o" not in decoded:
+            raise ValueError("Invalid cursor")
+        offset = int(decoded["o"])
+    except (ValueError, KeyError, TypeError, UnicodeError) as exc:
+        raise ValueError("Invalid cursor") from exc
+    if offset < 0:
+        raise ValueError("Invalid cursor")
+    return offset
 
 
 def _excerpt(section: SectionRecord, query: str, limit: int) -> str:
@@ -123,6 +127,10 @@ def search_sections(
         return {"status": "error", "error": "mode must be exact, keyword, or hybrid"}
     if output_mode not in {"compact", "standard", "full"}:
         return {"status": "error", "error": "output_mode must be compact, standard, or full"}
+    try:
+        offset = _decode_cursor(cursor)
+    except ValueError:
+        return {"status": "error", "error": "Invalid cursor"}
 
     all_sections: list[SectionRecord] = [sec for doc in docs for sec in doc.sections]
     if not all_sections:
@@ -138,12 +146,14 @@ def search_sections(
 
     q_lower = clean_query.casefold()
     q_tokens = tokenize(clean_query)
-    corpus = [tokenize(sec.search_text) or ["__empty__"] for sec in all_sections]
+    q_token_set = set(q_tokens)
+    raw_corpus = [tokenize(sec.search_text) for sec in all_sections]
+    corpus = [toks or ["__empty__"] for toks in raw_corpus]
     bm25 = _bm25_scores(corpus, q_tokens) if mode in {"keyword", "hybrid"} else [0.0] * len(all_sections)
     max_bm25 = max(bm25) if bm25 else 0.0
 
     scored: list[tuple[float, SectionRecord]] = []
-    for sec, raw_bm25 in zip(all_sections, bm25, strict=True):
+    for sec, sec_toks, raw_bm25 in zip(all_sections, raw_corpus, bm25, strict=True):
         haystack = sec.search_text.casefold()
         has_exact = q_lower in haystack
         has_heading_exact = q_lower in sec.heading.casefold()
@@ -153,7 +163,6 @@ def search_sections(
         if mode == "exact":
             if not has_exact:
                 continue
-            score = 1.0
             if has_req_exact or has_heading_exact:
                 score = 1.0
             elif has_file_exact:
@@ -161,10 +170,10 @@ def search_sections(
             else:
                 score = 0.8
         elif mode == "keyword":
-            if not q_tokens:
+            if not q_token_set:
                 continue
-            sec_tokens = set(tokenize(sec.search_text))
-            overlap = sum(1 for t in set(q_tokens) if t in sec_tokens) / max(1, len(set(q_tokens)))
+            sec_tokens = set(sec_toks)
+            overlap = sum(1 for t in q_token_set if t in sec_tokens) / max(1, len(q_token_set))
             if overlap <= 0:
                 continue
             norm_bm25 = (raw_bm25 / max_bm25) if max_bm25 > 0 else 0.0
@@ -189,7 +198,6 @@ def search_sections(
 
     scored.sort(key=lambda item: (-item[0], item[1].file_path, item[1].start_line))
     total_matches = len(scored)
-    offset = _decode_cursor(cursor)
     candidates = scored[offset : offset + max_results]
 
     excerpt_limit = {"compact": 180, "standard": 400, "full": 900}[output_mode]

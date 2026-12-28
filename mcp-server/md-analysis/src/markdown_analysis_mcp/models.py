@@ -104,6 +104,7 @@ class DocumentRecord:
     references: tuple[ReferenceRecord, ...]
     diagrams: tuple[DiagramRecord, ...]
     lines: tuple[str, ...]
+    fence_ranges: tuple[tuple[int, int], ...] = ()
 
     @property
     def section_count(self) -> int:

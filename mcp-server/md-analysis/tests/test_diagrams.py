@@ -8,13 +8,15 @@ from markdown_analysis_mcp.diagram_parser import parse_diagram
 
 
 class DiagramParserTests(unittest.TestCase):
-    def test_mermaid_flowchart(self) -> None:
+    def test_mermaid_flowchart_chains_and_end_prefix_node(self) -> None:
         src = (
             "flowchart TD\n"
-            "    A[ログイン要求] --> B[認証処理]\n"
-            "    B --> C{認証成功?}\n"
+            "    A[ログイン要求] --> B[認証処理] --> C{認証成功?}\n"
             "    C -->|Yes| D[トークン発行]\n"
-            "    C -->|No| E[エラー応答]\n"
+            "    C -->|No| endNode[エラー応答]\n"
+            "    endNode --> finish[終了]\n"
+            "    class D highlight\n"
+            "end\n"
         )
         diag = parse_diagram(
             file_path="doc/design/auth.md",
@@ -23,22 +25,24 @@ class DiagramParserTests(unittest.TestCase):
             language="mermaid",
             source=src,
             start_line=10,
-            end_line=16,
+            end_line=18,
         )
         self.assertEqual(diag.parse_status, "parsed")
         self.assertEqual(diag.diagram_type, "flowchart")
         self.assertIn("ログイン要求", diag.elements)
+        self.assertIn("認証処理", diag.elements)
         self.assertIn("トークン発行", diag.elements)
-        self.assertEqual(len(diag.relations), 4)
+        self.assertIn("終了", diag.elements)
+        self.assertEqual(len(diag.relations), 5)
         self.assertEqual(diag.relations[2]["label"], "Yes")
 
-    def test_mermaid_sequence(self) -> None:
+    def test_mermaid_sequence_with_activation(self) -> None:
         src = (
             "sequenceDiagram\n"
             "    participant U as User\n"
             "    participant S as Server\n"
-            "    U->>S: Login\n"
-            "    S-->>U: Token\n"
+            "    U->>+S: Login\n"
+            "    S-->>-U: Token\n"
         )
         diag = parse_diagram(
             file_path="doc/design/seq.md",
@@ -52,9 +56,11 @@ class DiagramParserTests(unittest.TestCase):
         self.assertEqual(diag.parse_status, "parsed")
         self.assertEqual(diag.diagram_type, "sequence")
         self.assertEqual(diag.elements, ("User", "Server"))
+        self.assertEqual(len(diag.relations), 2)
         self.assertEqual(diag.relations[0]["text"], "Login")
+        self.assertEqual(diag.relations[1]["text"], "Token")
 
-    def test_plantuml_include_not_expanded(self) -> None:
+    def test_plantuml_include_not_expanded_and_puml_alias(self) -> None:
         src = (
             "@startuml\n"
             "!include common.puml\n"
@@ -65,19 +71,39 @@ class DiagramParserTests(unittest.TestCase):
             file_path="doc/design/puml.md",
             file_hash="abc123def456",
             section_id="sec-0003",
+            language="puml",
+            source=src,
+            start_line=1,
+            end_line=5,
+        )
+        self.assertEqual(diag.language, "plantuml")
+        self.assertEqual(diag.parse_status, "parsed")
+        self.assertEqual(diag.diagram_type, "sequence")
+        self.assertTrue(any("!include" in w for w in diag.warnings))
+
+    def test_plantuml_state_diagram_marked_unsupported(self) -> None:
+        src = (
+            "@startuml\n"
+            "[*] --> Idle\n"
+            "Idle --> Running : start\n"
+            "@enduml\n"
+        )
+        diag = parse_diagram(
+            file_path="doc/design/state.md",
+            file_hash="abc123def456",
+            section_id="sec-0006",
             language="plantuml",
             source=src,
             start_line=1,
             end_line=5,
         )
-        self.assertEqual(diag.parse_status, "parsed")
-        self.assertEqual(diag.diagram_type, "sequence")
-        self.assertTrue(any("!include" in w for w in diag.warnings))
+        self.assertEqual(diag.parse_status, "unsupported")
+        self.assertEqual(diag.diagram_type, "unknown")
 
-    def test_plantuml_class_diagram(self) -> None:
+    def test_plantuml_class_diagram_with_stereotype(self) -> None:
         src = (
             "@startuml\n"
-            "class User {\n"
+            "class User <<Entity>> {\n"
             "  +id: str\n"
             "}\n"
             "class Session\n"

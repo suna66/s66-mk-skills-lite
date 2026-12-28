@@ -109,6 +109,15 @@ uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my
 
 Pass `--with-claude` to also generate `.claude/rules/` (and copy selected skills to `.claude/skills/`). If `.github/` and `.agents/` are already generated in this repository, use `tools/copy-skills` to copy them to another project.
 
+### Install local MCP servers
+
+Use `tools/mcp-gen` (Python 3.11+, `uv`) to copy local MCP server bundles from `mcp-server/` (`md-analysis`, `web-search`) into `<output>/.mcp/` and generate/update MCP configs for GitHub Copilot CLI (`.github/mcp.json`), VS Code (`.vscode/mcp.json`), and Antigravity CLI (`.agents/mcp_config.json`):
+
+```sh
+uv run --project tools/mcp-gen tools/mcp-gen/generate-mcp.py -o "../my-project" --dry-run
+uv run --project tools/mcp-gen tools/mcp-gen/generate-mcp.py -o "../my-project"
+```
+
 ### Install individual skills
 
 Copy each selected skill folder into your agent's skills directory:
@@ -151,8 +160,10 @@ python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 - `skills/`: The 9 core/workflow installable skills
 - `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
+- `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`)
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)
-- `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories
+- `tools/mcp-gen/`: MCP server bundle installer & config generator (`.github/mcp.json`, `.vscode/mcp.json`, `.agents/mcp_config.json`)
+- `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories (excluding MCP configs)
 - `tools/refactor-skill/`: Maintainer skill for refining Agent Skills
 - `scripts/check_hygiene.py`: Non-LLM hygiene checker for target projects
 - `docs/artifact-dictionary.md`: Single canonical artifact and boundary dictionary

@@ -19,6 +19,6 @@ uv run --project tools/copy-skills tools/copy-skills/copy_skills.py ../my-projec
 
 ## Behavior & safety
 
-- Copies all regular files under `.github` and `.agents` at the source root. Missing directories are skipped (exits with code `2` if neither exists).
+- Copies all regular files under `.github` and `.agents` at the source root, except MCP configuration files (`.github/mcp.json`, `.agents/mcp_config.json`), which are managed together with `.mcp/` bundles by `tools/mcp-gen`. Missing directories are skipped (exits with code `2` if neither exists).
 - Skips identical files and overwrites differing files atomically.
 - Refuses symlinks and destinations inside the source repository; ignores `__pycache__`, `.pyc`, `.pyo`, and `.DS_Store`.

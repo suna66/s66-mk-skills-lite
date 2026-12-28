@@ -1,4 +1,4 @@
-"""Tests for search_docs ranking, exact requirement ID lookup, and pagination."""
+"""Tests for search_docs ranking, exact requirement ID lookup, pagination, and cursor validation."""
 
 from __future__ import annotations
 
@@ -47,20 +47,21 @@ class SearchTests(unittest.TestCase):
         self.assertGreaterEqual(res["total_matches"], 1)
         self.assertEqual(res["results"][0]["heading"], "認証要件")
 
-    def test_pagination_cursor(self) -> None:
-        page1 = search_sections(self.docs, "認証", mode="hybrid", max_results=1)
-        if page1["total_matches"] > 1:
-            self.assertTrue(page1["truncated"])
-            self.assertIsNotNone(page1["next_cursor"])
-            page2 = search_sections(
-                self.docs, "認証", mode="hybrid", max_results=1, cursor=str(page1["next_cursor"])
-            )
-            self.assertEqual(page2["status"], "ok")
-            self.assertNotEqual(
-                page1["results"][0]["section_id"], page2["results"][0]["section_id"]
-            )
-        else:
-            self.assertFalse(page1["truncated"])
+    def test_pagination_cursor_and_invalid_cursor(self) -> None:
+        page1 = search_sections(self.docs, "doc/spec", mode="exact", max_results=1)
+        self.assertGreater(page1["total_matches"], 1)
+        self.assertTrue(page1["truncated"])
+        self.assertIsNotNone(page1["next_cursor"])
+        page2 = search_sections(
+            self.docs, "doc/spec", mode="exact", max_results=1, cursor=str(page1["next_cursor"])
+        )
+        self.assertEqual(page2["status"], "ok")
+        self.assertNotEqual(
+            page1["results"][0]["section_id"], page2["results"][0]["section_id"]
+        )
+        bad = search_sections(self.docs, "認証", cursor="not-valid-base64!!!")
+        self.assertEqual(bad["status"], "error")
+        self.assertIn("cursor", str(bad["error"]).lower())
 
 
 if __name__ == "__main__":

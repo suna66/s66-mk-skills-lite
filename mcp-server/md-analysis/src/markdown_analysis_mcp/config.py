@@ -7,16 +7,16 @@ from pathlib import Path
 
 DEFAULT_INCLUDE: tuple[str, ...] = ("**/*.md", "**/*.mdx")
 DEFAULT_EXCLUDE: tuple[str, ...] = (
-    ".git/**",
-    "node_modules/**",
-    ".venv/**",
-    "**/.env*",
+    "**/.*",
+    "**/.*/**",
+    "**/node_modules/**",
 )
 DEFAULT_REQUIREMENT_PATTERNS: tuple[str, ...] = (
     r"REQ-[A-Z]+-[0-9]+",
     r"FR-[0-9]+",
     r"NFR-[0-9]+",
 )
+DEFAULT_DIAGRAM_LANGUAGES: tuple[str, ...] = ("mermaid", "plantuml", "puml")
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ class AnalysisConfig:
 @dataclass(frozen=True)
 class DiagramsConfig:
     enabled: bool = True
-    languages: tuple[str, ...] = ("mermaid", "plantuml")
+    languages: tuple[str, ...] = DEFAULT_DIAGRAM_LANGUAGES
     default_detail: str = "compact"
     include_expansion: bool = False
 
@@ -125,8 +125,11 @@ def load_config(config_path: Path | None = None, root_override: Path | None = No
     if root_override is not None:
         resolved_root = root_override.resolve()
     else:
-        raw_root = proj_raw.get("root", ".")
-        resolved_root = Path(str(raw_root)).resolve()
+        raw_root = Path(str(proj_raw.get("root", ".")))
+        if not raw_root.is_absolute() and config_path is not None:
+            resolved_root = (config_path.resolve().parent / raw_root).resolve()
+        else:
+            resolved_root = raw_root.resolve()
 
     default_mode = str(search_raw.get("default_mode", "hybrid"))
     if default_mode not in {"exact", "keyword", "hybrid"}:
@@ -171,7 +174,7 @@ def load_config(config_path: Path | None = None, root_override: Path | None = No
             enabled=bool(diagrams_raw.get("enabled", True)),
             languages=tuple(
                 lang.lower()
-                for lang in _as_str_tuple(diagrams_raw.get("languages"), ("mermaid", "plantuml"))
+                for lang in _as_str_tuple(diagrams_raw.get("languages"), DEFAULT_DIAGRAM_LANGUAGES)
             ),
             default_detail=default_detail,
             # PlantUML !include expansion is permanently disabled by security policy.
