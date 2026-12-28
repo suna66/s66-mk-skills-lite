@@ -1,0 +1,9 @@
+[project]
+name = "s66-mcp-gen"
+version = "0.1.0"
+description = "Copy local MCP server bundles from mcp-server/ to a target project directory"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false

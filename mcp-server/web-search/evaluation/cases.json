@@ -1,0 +1,145 @@
+[
+  {
+    "id": "official_python_312",
+    "category": "official",
+    "query": "Python 3.12 whats new official documentation",
+    "expected_domains": ["docs.python.org"],
+    "expected_urls": ["https://docs.python.org/3/whatsnew/3.12.html"],
+    "top_k": 5
+  },
+  {
+    "id": "official_python_pathlib",
+    "category": "official",
+    "query": "Python pathlib official documentation",
+    "expected_domains": ["docs.python.org"],
+    "expected_urls": ["https://docs.python.org/3/library/pathlib.html"],
+    "top_k": 5
+  },
+  {
+    "id": "official_mcp_spec",
+    "category": "official",
+    "query": "Model Context Protocol specification official",
+    "expected_domains": ["modelcontextprotocol.io"],
+    "top_k": 5
+  },
+  {
+    "id": "official_httpx_timeouts",
+    "category": "official",
+    "query": "HTTPX timeouts documentation",
+    "expected_domains": ["python-httpx.org"],
+    "expected_urls": ["https://www.python-httpx.org/advanced/timeouts/"],
+    "top_k": 5
+  },
+  {
+    "id": "official_rfc_9110",
+    "category": "official",
+    "query": "RFC 9110 HTTP Semantics",
+    "expected_domains": ["datatracker.ietf.org", "rfc-editor.org"],
+    "top_k": 5
+  },
+  {
+    "id": "technical_fastmcp_transport",
+    "category": "technical",
+    "query": "FastMCP streamable HTTP transport documentation",
+    "expected_domains": ["github.com", "gofastmcp.com", "modelcontextprotocol.io"],
+    "top_k": 5
+  },
+  {
+    "id": "technical_uv_scripts",
+    "category": "technical",
+    "query": "uv run inline script metadata PEP 723",
+    "expected_domains": ["docs.astral.sh"],
+    "top_k": 5
+  },
+  {
+    "id": "technical_bm25_python",
+    "category": "technical",
+    "query": "rank-bm25 BM25Okapi Python PyPI",
+    "expected_domains": ["pypi.org", "github.com"],
+    "top_k": 5
+  },
+  {
+    "id": "technical_trafilatura",
+    "category": "technical",
+    "query": "trafilatura extract html text python docs",
+    "expected_domains": ["trafilatura.readthedocs.io", "github.com"],
+    "top_k": 5
+  },
+  {
+    "id": "technical_sqlite_fts5",
+    "category": "technical",
+    "query": "SQLite FTS5 Extension official documentation",
+    "expected_domains": ["sqlite.org"],
+    "expected_urls": ["https://www.sqlite.org/fts5.html"],
+    "top_k": 5
+  },
+  {
+    "id": "japanese_asyncio_taskgroup",
+    "category": "multilingual",
+    "query": "Python asyncio TaskGroup 使い方 公式ドキュメント",
+    "expected_domains": ["docs.python.org"],
+    "top_k": 5
+  },
+  {
+    "id": "japanese_uv_install",
+    "category": "multilingual",
+    "query": "Python uv インストール 使い方",
+    "expected_domains": ["docs.astral.sh", "qiita.com", "zenn.dev"],
+    "top_k": 5
+  },
+  {
+    "id": "japanese_gcp_budget",
+    "category": "multilingual",
+    "query": "Google Cloud spend cap budgets 公式",
+    "expected_domains": ["docs.cloud.google.com", "cloud.google.com"],
+    "top_k": 5
+  },
+  {
+    "id": "japanese_ssrf_owasp",
+    "category": "multilingual",
+    "query": "SSRF 対策 DNS rebinding OWASP",
+    "expected_domains": ["cheatsheetseries.owasp.org", "owasp.org"],
+    "top_k": 5
+  },
+  {
+    "id": "ambiguous_serena_mcp",
+    "category": "ambiguous",
+    "query": "serena MCP server agent interface",
+    "expected_domains": ["github.com"],
+    "top_k": 5
+  },
+  {
+    "id": "ambiguous_python_typing",
+    "category": "ambiguous",
+    "query": "python union pipe syntax 3.10 PEP 604",
+    "expected_domains": ["peps.python.org", "docs.python.org"],
+    "top_k": 5
+  },
+  {
+    "id": "ambiguous_mermaid_flowchart",
+    "category": "ambiguous",
+    "query": "Mermaid flowchart syntax subgraph",
+    "expected_domains": ["mermaid.js.org"],
+    "top_k": 5
+  },
+  {
+    "id": "fresh_python_security",
+    "category": "freshness",
+    "query": "latest Python security release official",
+    "expected_domains": ["python.org"],
+    "top_k": 5
+  },
+  {
+    "id": "fresh_gcp_billing_release_notes",
+    "category": "freshness",
+    "query": "Google Cloud Billing release notes 2026",
+    "expected_domains": ["docs.cloud.google.com", "cloud.google.com"],
+    "top_k": 5
+  },
+  {
+    "id": "edge_empty_query",
+    "category": "error",
+    "query": "   ",
+    "top_k": 5
+  }
+]

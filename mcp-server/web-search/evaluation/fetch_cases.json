@@ -1,0 +1,39 @@
+[
+  {
+    "id": "ssrf_localhost",
+    "category": "security",
+    "url": "http://localhost/admin",
+    "expect_contains": ["failed", "blocked"]
+  },
+  {
+    "id": "ssrf_loopback_ipv4",
+    "category": "security",
+    "url": "http://127.0.0.1:8080/secret",
+    "expect_contains": ["failed", "blocked"]
+  },
+  {
+    "id": "ssrf_ipv4_mapped_ipv6",
+    "category": "security",
+    "url": "http://[::ffff:127.0.0.1]/",
+    "expect_contains": ["failed", "blocked"]
+  },
+  {
+    "id": "ssrf_file_scheme",
+    "category": "security",
+    "url": "file:///etc/passwd",
+    "expect_contains": ["failed", "http"]
+  },
+  {
+    "id": "invalid_mode",
+    "category": "validation",
+    "url": "https://example.com",
+    "mode": "unknown",
+    "expect_contains": ["error", "mode must be"]
+  },
+  {
+    "id": "ssrf_credentials_in_url",
+    "category": "security",
+    "url": "https://user:pass@example.com/",
+    "expect_contains": ["failed", "credentials"]
+  }
+]
