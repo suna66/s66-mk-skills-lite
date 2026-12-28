@@ -95,3 +95,90 @@ Existing unrelated entries inside `.github/mcp.json` and `.agents/mcp-config.jso
 - Refuses symlinked or reparse-point source/destination paths.
 - Refuses destinations that overlap or contain the source `mcp-server/` directory.
 - Validates all planned paths before writing; replaces each file atomically via a temporary file.
+
+
+### Appendix: Recommended MCP Configuration
+
+The following optional external MCP servers complement the `md-analysis` and `web-search` bundles distributed by `mcp-gen`. **These are recommendations only; they do not extend the generation scope of `generate-mcp.py`.** Merge them into existing configuration files. As described above, `mcp-gen` preserves unrelated existing entries.
+
+| MCP | Purpose |
+|---|---|
+| drawio | Create and edit diagrams |
+| serena | Analyze source-code structure and assist with edits |
+| vitest | Run frontend unit tests and analyze results |
+| playwright | Automate browser interactions and UI/E2E tests |
+| context7 | Retrieve library documentation |
+| chrome-devtools | Debug browsers and analyze network activity and performance |
+
+#### Google Antigravity: Add to `.agents/mcp-config.json`
+
+This example contains **only the six optional servers**. Merge the entries under `mcpServers` without removing the existing `md-analysis` and `web-search` entries.
+
+```json
+{
+  "mcpServers": {
+    "drawio": {
+      "command": "npx",
+      "args": ["-y", "@drawio/mcp"],
+      "env": {}
+    },
+    "serena": {
+      "command": "uvx",
+      "args": [
+        "--from", "serena-agent", "serena", "start-mcp-server",
+        "--context", "ide", "--agent-interface", "REPL", "--project", "."
+      ],
+      "env": {}
+    },
+    "vitest": {
+      "command": "npx",
+      "args": ["-y", "@djankies/vitest-mcp"]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "env": {}
+    },
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"],
+      "env": {}
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y", "chrome-devtools-mcp@latest",
+        "--no-usage-statistics", "--no-performance-crux"
+      ],
+      "env": {}
+    }
+  }
+}
+```
+
+#### GitHub Copilot: Add to `.github/mcp.json`
+
+As in the generated configuration example above, GitHub Copilot uses the top-level `servers` key and requires `"type": "stdio"` for each server. Keep the `command`, `args`, and `env` values shown above. **Do not paste the `mcpServers` object directly into `.github/mcp.json`.**
+
+```json
+{
+  "servers": {
+    "vitest": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@djankies/vitest-mcp"]
+    }
+  }
+}
+```
+
+This Copilot example is a partial configuration demonstrating the required format. Apply the same conversion to the other five servers and merge them with existing entries.
+
+#### Setup Notes
+
+- Ensure Node.js/npm (`npx`) and the Python tool runner (`uvx`) are available. On Windows, verify that both commands are on `PATH`.
+- Serena's `--project .` depends on the process working directory. Confirm that the MCP client starts it from the intended project root.
+- Packages using `@latest` or no pinned version may change behavior after updates. Pin tested versions for team or production use.
+- The two Chrome DevTools options disable usage statistics and CrUX lookups; they do not disable all network communication.
+- Review each external MCP server's publisher, exposed tools, and permissions before enabling it. Verify package names and option compatibility against the upstream documentation when installing.
+
