@@ -2,6 +2,23 @@
 
 Cross-platform (Windows / Linux / macOS) interactive installer and updater powered by `uv` and Python 3.11+ with zero third-party dependencies. Reuses `tools/rule-gen/generate-rules.py` and `tools/mcp-gen/generate-mcp.py`.
 
+## Launcher Scripts
+
+Thin wrappers in the repository root that run `install.py` via `uv` and pass all arguments through (requires `uv`):
+
+```bash
+# macOS / Linux
+./install.sh [options]
+```
+
+```powershell
+# Windows (PowerShell or cmd)
+.\install.ps1 [options]
+.\install.bat [options]
+```
+
+The examples below use the equivalent `uv run` form.
+
 ## Interactive Usage
 
 Run from the repository root:
