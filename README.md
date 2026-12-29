@@ -4,7 +4,7 @@
 
 **Not just AI coding. A structured AI software development team.**
 
-`mk-devteam-lite` is a collection of **9 core/workflow Agent Skills (`skills/`), 6 optional skills (`optional-skills/`), and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, GitHub Issue formatting, client-facing deliverables, pre-project research, planning, deep security auditing, and spec-to-code completeness audits, each skill has a focused responsibility.
+`mk-devteam-lite` is a collection of **9 core/workflow Agent Skills (`skills/`), 7 optional skills (`optional-skills/`), and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, GitHub Issue formatting, client-facing deliverables, pre-project research, planning, deep security auditing, and spec-to-code completeness audits, each skill has a focused responsibility.
 
 Built with **MK Skills**, following the [Agent Skills specification](https://agentskills.io/). Designed for **GitHub Copilot**, **Antigravity**, and **Claude Code**. Skills define workflows; rules define coding conventions and constraints. You can adopt either independently.
 
@@ -36,7 +36,7 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 | [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
 | [`mk-reverse`](skills/mk-reverse/SKILL.md) | Optional / Bootstrap | Reverse-engineer undocumented code into `docs/reverse/` drafts to bootstrap `docs/design/` | `docs/reverse/` (temporary) |
 
-## Optional skills (`optional-skills/`, 6)
+## Optional skills (`optional-skills/`, 7)
 
 Adopt individually as needed without adding always-loaded `description` overhead to projects that do not need them. The PMO/Lead and Deep Audit skills are **standalone** (they work on any user-designated files/folders outside the `mk-devteam-lite` layout) and output to chat by default unless an output file is explicitly specified:
 
@@ -92,6 +92,31 @@ Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `d
 
 ## Installation
 
+### Interactive installer / updater (recommended)
+
+Use `tools/installer` (Python 3.11+, `uv`, Windows / Linux / macOS) to interactively choose **Project / Global**, target agents (**GitHub Copilot / Google Antigravity / Claude Code**), and components (**Rules / Skills / MCP servers**):
+
+```sh
+uv run --project tools/installer tools/installer/install.py
+```
+
+Non-interactive example:
+
+```sh
+# Install rules, core skills, and MCP servers into a project
+uv run --project tools/installer tools/installer/install.py \
+  --scope project -o "../my-project" \
+  --target copilot,antigravity,claude \
+  --component rules,skills,mcp
+
+# Check whether installed files are up to date (0 = ok, 1 = updates needed, 2 = error)
+uv run --project tools/installer tools/installer/install.py \
+  --scope project -o "../my-project" \
+  --target copilot --component all --check
+```
+
+See [`tools/installer/README.md`](tools/installer/README.md) for all options and Project/Global destination paths.
+
 ### Install rules and skills together
 
 Use `tools/rule-gen` (Python 3.11+, `uv`) to generate coding rules from `rules/` and copy the 9 workflow skills from `skills/` into `.github/` and `.agents/` of a target project:
@@ -108,7 +133,7 @@ uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my
 uv run --project tools/rule-gen tools/rule-gen/generate-rules.py --output "../my-project" --with-skills --optional-skill mk-docs
 ```
 
-Pass `--with-claude` to also generate `.claude/rules/` (and copy selected skills to `.claude/skills/`). If `.github/` and `.agents/` are already generated in this repository, use `tools/copy-skills` to copy them to another project.
+Pass `--with-claude` to also generate `.claude/rules/` (and copy selected skills to `.claude/skills/`).
 
 ### Install local MCP servers
 
@@ -162,9 +187,9 @@ python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 - `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
 - `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`)
+- `tools/installer/`: Interactive cross-platform installer/updater (`Project` / `Global`, `Copilot` / `Antigravity` / `Claude Code`, `Rules` / `Skills` / `MCP`)
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)
 - `tools/mcp-gen/`: MCP server bundle installer & config generator (`.github/mcp.json`, `.vscode/mcp.json`, `.agents/mcp_config.json`)
-- `tools/copy-skills/`: Copies generated `.github/` and `.agents/` directories (excluding MCP configs)
 - `tools/refactor-skill/`: Maintainer skill for refining Agent Skills
 - `scripts/check_hygiene.py`: Non-LLM hygiene checker for target projects
 - `docs/artifact-dictionary.md`: Single canonical artifact and boundary dictionary

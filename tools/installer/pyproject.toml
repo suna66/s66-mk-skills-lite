@@ -1,0 +1,9 @@
+[project]
+name = "s66-mk-installer"
+version = "0.1.0"
+description = "Interactive cross-platform installer/updater for skills, rules, and MCP servers"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false

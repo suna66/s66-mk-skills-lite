@@ -1,0 +1,73 @@
+# s66-mk-skills-lite Installer / Updater
+
+Cross-platform (Windows / Linux / macOS) interactive installer and updater powered by `uv` and Python 3.11+ with zero third-party dependencies. Reuses `tools/rule-gen/generate-rules.py` and `tools/mcp-gen/generate-mcp.py`.
+
+## Interactive Usage
+
+Run from the repository root:
+
+```bash
+uv run --project tools/installer tools/installer/install.py
+```
+
+The wizard prompts you for:
+
+1. **Scope**: `Project` or `Global`
+2. **Target agent(s)**: `GitHub Copilot`, `Google Antigravity`, `Claude Code` (multi-select)
+3. **Component(s)**: `Rules`, `Skills`, `MCP servers` (multi-select)
+4. **Skills selection** (if selected): core only / core + all optional / pick optional skills
+5. **MCP selection** (if selected): all or specific server bundles under `mcp-server/`
+6. Confirmation after previewing `CREATE` / `UPDATE` / `DELETE` actions
+
+## Non-Interactive Usage
+
+```bash
+# Project install (all agents, rules + core skills + MCP)
+uv run --project tools/installer tools/installer/install.py \
+  --scope project -o ../my-project \
+  --target copilot,antigravity,claude \
+  --component rules,skills,mcp
+
+# Global install for Claude Code (rules + all skills)
+uv run --project tools/installer tools/installer/install.py \
+  --scope global \
+  --target claude \
+  --component rules,skills \
+  --skills-mode all
+
+# Check drift without writing (0 = up to date, 1 = updates needed, 2 = error)
+uv run --project tools/installer tools/installer/install.py \
+  --scope project -o ../my-project \
+  --target copilot --component all --check
+
+# Preview without modifying files
+uv run --project tools/installer tools/installer/install.py \
+  --scope project -o ../my-project \
+  --target antigravity --component mcp --mcp web-search --dry-run
+```
+
+## Destination Paths
+
+### Project scope (`<project>`)
+
+| Agent | Rules | Skills | MCP |
+|---|---|---|---|
+| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/<name>/` | `.mcp/<server>/` + `.github/mcp.json` |
+| Google Antigravity | `.agents/rules/*.md` | `.agents/skills/<name>/` | `.mcp/<server>/` + `.agents/mcp-config.json` |
+| Claude Code | `.claude/rules/*.md` | `.claude/skills/<name>/` | `.mcp/<server>/` + `.mcp.json` |
+
+### Global scope (`~`)
+
+| Agent | Rules | Skills | MCP |
+|---|---|---|---|
+| GitHub Copilot | `~/.copilot/copilot-instructions.md`, `~/.copilot/instructions/*.instructions.md` | `~/.copilot/skills/<name>/` | `~/.copilot/mcp/<server>/` + `~/.copilot/mcp-config.json` |
+| Google Antigravity | `~/.gemini/antigravity/rules/*.md` | `~/.gemini/antigravity/skills/<name>/` | `~/.gemini/antigravity/mcp/<server>/` + `~/.gemini/antigravity/mcp_config.json` |
+| Claude Code | `~/.claude/rules/*.md` | `~/.claude/skills/<name>/` | `~/.claude/mcp/<server>/` + `~/.claude/mcp.json` |
+
+## Safety & Update Behavior
+
+- **Idempotent updates**: identical files are left untouched; modified files are replaced atomically via temp files.
+- **Preserves custom config**: unrelated entries inside existing MCP JSON config files are preserved when merging.
+- **Managed rule cleanup**: only obsolete rule files carrying the `s66-mk-rules` marker comment are deleted.
+- **Link protection**: symlinked and reparse-point source/destination paths are refused.
+- **Cross-platform paths**: built with `pathlib.Path` and UTF-8 I/O.
