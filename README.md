@@ -48,6 +48,7 @@ Adopt individually as needed without adding always-loaded `description` overhead
 | [`mk-plan`](optional-skills/mk-plan/SKILL.md) | PMO & Lead | Audit effort/cost estimates (omissions & optimism bias) and design master schedule, WBS, critical path, and buffers | Chat output (or user-designated file) |
 | [`mk-security`](optional-skills/mk-security/SKILL.md) | Deep Audit | Deep local read-only security audit across dependencies/tools, Web/API/mobile code, and multi-cloud IaC (AWS CDK/CFn, Terraform, Azure Bicep/ARM, GCP, Docker/CI) | Chat output (or user-designated file) |
 | [`mk-audit`](optional-skills/mk-audit/SKILL.md) | Deep Audit | Spec/design-to-code implementation completeness audit with focused detection of missing validation, authz, state, and error checks | Chat output (or user-designated file) |
+| [`mk-optimize`](optional-skills/mk-optimize/SKILL.md) | Deep Audit | Read-only code analysis for unnecessary implementation, redundant logic, simplification opportunities, and performance/resource improvements | Chat output (or user-designated file) |
 
 ## Standard workflows
 
@@ -158,7 +159,7 @@ python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 ## Repository contents
 
 - `skills/`: The 9 core/workflow installable skills
-- `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`) installed selectively
+- `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
 - `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`)
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)

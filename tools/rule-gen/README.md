@@ -17,7 +17,8 @@ git-root/
 │   ├── mk-research/SKILL.md
 │   ├── mk-plan/SKILL.md
 │   ├── mk-security/SKILL.md
-│   └── mk-audit/SKILL.md
+│   ├── mk-audit/SKILL.md
+│   └── mk-optimize/SKILL.md
 └── tools/rule-gen/
     ├── generate-rules.py
     ├── pyproject.toml
