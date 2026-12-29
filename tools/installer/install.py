@@ -123,12 +123,12 @@ def _mcp_target_and_config(
         shared = project_root / ".mcp"
         mapping = {
             "copilot": (shared, project_root / ".github" / "mcp.json", "servers", True),
-            "antigravity": (shared, project_root / ".agents" / "mcp-config.json", "mcpServers", False),
+            "antigravity": (shared, project_root / ".agents" / "mcp_config.json", "mcpServers", False),
             "claude": (shared, project_root / ".mcp.json", "mcpServers", True),
         }
     else:
         mapping = {
-            "copilot": (home / ".copilot" / "mcp", home / ".copilot" / "mcp-config.json", "mcpServers", True),
+            "copilot": (home / ".copilot" / "mcp", home / ".copilot" / "mcp_config.json", "mcpServers", True),
             "antigravity": (
                 home / ".gemini" / "antigravity" / "mcp",
                 home / ".gemini" / "antigravity" / "mcp_config.json",
