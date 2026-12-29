@@ -94,23 +94,40 @@ Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `d
 
 ### Interactive installer / updater (recommended)
 
-Use `tools/installer` (Python 3.11+, `uv`, Windows / Linux / macOS) to interactively choose **Project / Global**, target agents (**GitHub Copilot / Google Antigravity / Claude Code**), and components (**Rules / Skills / MCP servers**):
+Use the launcher scripts in the repository root (requires `uv` and Python 3.11+) to interactively choose **Project / Global**, target agents (**GitHub Copilot / Google Antigravity / Claude Code**), and components (**Rules / Skills / MCP servers**):
+
+```sh
+# macOS / Linux
+./install.sh
+```
+
+```powershell
+# Windows (PowerShell)
+.\install.ps1
+```
+
+```bat
+:: Windows (cmd)
+install.bat
+```
+
+You can also invoke `install.py` directly via `uv`:
 
 ```sh
 uv run --project tools/installer tools/installer/install.py
 ```
 
-Non-interactive example:
+Non-interactive examples (arguments are passed through by the launcher scripts):
 
 ```sh
 # Install rules, core skills, and MCP servers into a project
-uv run --project tools/installer tools/installer/install.py \
+./install.sh \
   --scope project -o "../my-project" \
   --target copilot,antigravity,claude \
   --component rules,skills,mcp
 
 # Check whether installed files are up to date (0 = ok, 1 = updates needed, 2 = error)
-uv run --project tools/installer tools/installer/install.py \
+./install.sh \
   --scope project -o "../my-project" \
   --target copilot --component all --check
 ```
@@ -183,6 +200,7 @@ python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 
 ## Repository contents
 
+- `install.sh`, `install.ps1`, `install.bat`: Root launcher scripts for `tools/installer/install.py` (macOS/Linux, Windows PowerShell, Windows cmd)
 - `skills/`: The 9 core/workflow installable skills
 - `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
