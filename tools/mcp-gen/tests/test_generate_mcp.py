@@ -65,10 +65,14 @@ class GenerateMcpTests(unittest.TestCase):
             self.assertFalse((out / ".mcp" / "md-analysis" / "md-analysis.md").exists())
             self.assertFalse((out / ".mcp" / "web-search" / "evaluation").exists())
             self.assertFalse((out / ".mcp" / "web-search" / "test_web_search_mcp.py").exists())
+            self.assertFalse(
+                (out / ".mcp" / "google-search" / "test_google_search_mcp.py").exists()
+            )
 
             # Runtime artifacts must be copied.
             self.assertTrue((out / ".mcp" / "md-analysis" / "config.yaml").is_file())
             self.assertTrue((out / ".mcp" / "web-search" / "web_search_mcp.py").is_file())
+            self.assertTrue((out / ".mcp" / "google-search" / "google_search_mcp.py").is_file())
 
             if os.name != "nt":
                 mode = stat.S_IMODE((out / ".vscode" / "mcp.json").stat().st_mode)
@@ -94,6 +98,10 @@ class GenerateMcpTests(unittest.TestCase):
             self.assertEqual(
                 copilot["mcpServers"]["web-search"]["args"],
                 ["run", "--script", ".mcp/web-search/web_search_mcp.py"],
+            )
+            self.assertEqual(
+                copilot["mcpServers"]["google-search"]["args"],
+                ["run", "--script", ".mcp/google-search/google_search_mcp.py"],
             )
 
             vscode = json.loads((out / ".vscode" / "mcp.json").read_text(encoding="utf-8"))

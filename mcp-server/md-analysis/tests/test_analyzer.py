@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 from markdown_analysis_mcp.config import AppConfig, ProjectConfig, SearchConfig, TokensConfig, _as_int
-from markdown_analysis_mcp.server import MarkdownAnalysisService
+from markdown_analysis_mcp.server import MarkdownAnalysisService, create_mcp_server
 from markdown_analysis_mcp.token_budget import estimate_json_tokens
 
 
@@ -212,6 +215,30 @@ class AnalyzerTests(unittest.TestCase):
             )
             self.assertEqual(page2["status"], "ok")
             self.assertEqual(page2["diagrams"], [])
+
+    def test_create_mcp_server_uses_mcp_v2_mcpserver(self) -> None:
+        registered: list[str] = []
+
+        class _FakeMCPServer:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def tool(self):
+                def _decorator(fn):
+                    registered.append(fn.__name__)
+                    return fn
+
+                return _decorator
+
+        mcp_mod = types.ModuleType("mcp")
+        mcp_srv = types.ModuleType("mcp.server")
+        mcp_srv.MCPServer = _FakeMCPServer  # type: ignore[attr-defined]
+        with mock.patch.dict(sys.modules, {"mcp": mcp_mod, "mcp.server": mcp_srv}):
+            with tempfile.TemporaryDirectory() as tmp:
+                svc = MarkdownAnalysisService(AppConfig(project=ProjectConfig(root=Path(tmp))))
+                server = create_mcp_server(svc)
+                self.assertEqual(server.name, "markdown-analysis")
+                self.assertEqual(registered, ["search_docs", "get_section", "analyze_docs"])
 
 
 if __name__ == "__main__":

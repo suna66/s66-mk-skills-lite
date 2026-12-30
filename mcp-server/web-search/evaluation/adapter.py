@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "mcp>=1.9.0,<2",
+#   "mcp>=2.0.0,<3",
 #   "ddgs",
 #   "httpx",
 #   "trafilatura",

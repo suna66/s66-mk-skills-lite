@@ -56,9 +56,8 @@ def _load_module() -> types.ModuleType:
 
     mcp_mod = types.ModuleType("mcp")
     mcp_srv = types.ModuleType("mcp.server")
-    mcp_fm = types.ModuleType("mcp.server.fastmcp")
 
-    class _FastMCP:
+    class _MCPServer:
         def __init__(self, name: str) -> None:
             self.name = name
 
@@ -68,10 +67,9 @@ def _load_module() -> types.ModuleType:
         def run(self) -> None:
             return None
 
-    mcp_fm.FastMCP = _FastMCP
+    mcp_srv.MCPServer = _MCPServer
     stubs["mcp"] = mcp_mod
     stubs["mcp.server"] = mcp_srv
-    stubs["mcp.server.fastmcp"] = mcp_fm
 
     rbm = types.ModuleType("rank_bm25")
 

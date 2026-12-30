@@ -38,7 +38,7 @@ def _decode_section_cursor(cursor: str | None) -> int:
 
 
 class MarkdownAnalysisService:
-    """Pure service layer backing the 3 MCP tools (directly testable without FastMCP)."""
+    """Pure service layer backing the 3 MCP tools (directly testable without MCPServer)."""
 
     def __init__(self, config: AppConfig) -> None:
         self.config = config
@@ -259,10 +259,10 @@ class MarkdownAnalysisService:
 
 
 def create_mcp_server(service: MarkdownAnalysisService):
-    """Build a FastMCP server bound to the given MarkdownAnalysisService."""
-    from mcp.server.fastmcp import FastMCP
+    """Build an MCPServer instance bound to the given MarkdownAnalysisService."""
+    from mcp.server import MCPServer
 
-    mcp = FastMCP("markdown-analysis")
+    mcp = MCPServer("markdown-analysis")
 
     @mcp.tool()
     def search_docs(

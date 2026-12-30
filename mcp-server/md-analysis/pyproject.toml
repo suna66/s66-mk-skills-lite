@@ -9,7 +9,7 @@ description = "Read-only MCP server for searching, parsing, and analyzing Markdo
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp>=1.9.0,<2",
+    "mcp>=2.0.0,<3",
     "pyyaml>=6.0,<7",
     "rank-bm25>=0.2.2,<1",
     "tiktoken>=0.7.0,<1",

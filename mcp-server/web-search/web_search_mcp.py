@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "mcp>=1.9.0,<2",
+#   "mcp>=2.0.0,<3",
 #   "ddgs>=7.0.0,<10",
 #   "httpx>=0.27.0,<1",
 #   "trafilatura>=1.12.0,<3",
@@ -28,9 +28,9 @@ import trafilatura
 from cachetools import TTLCache
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
-mcp = FastMCP("web-search-and-reader")
+mcp = MCPServer("web-search-and-reader")
 _SEARCH_CACHE = TTLCache(maxsize=256, ttl=1800)
 _NEG_SEARCH_CACHE = TTLCache(maxsize=128, ttl=60)
 _PAGE_CACHE = TTLCache(maxsize=1_000_000, ttl=600, getsizeof=len)
