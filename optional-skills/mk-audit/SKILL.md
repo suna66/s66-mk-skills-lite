@@ -58,7 +58,7 @@ Inspect every entry point, state mutation, and business operation against all 6 
 
 ## Workflow
 
-1. **Resolve inputs:** Identify all user-designated specification/design files or folders and target implementation directories (if either is missing or ambiguous, ask concisely before guessing). Report any inaccessible paths.
+1. **Resolve inputs:** Identify all user-designated specification/design files or folders and target implementation directories (if either is missing or ambiguous, ask concisely before guessing). Report any inaccessible paths. When `md-analysis` MCP tools (`search_docs`, `get_section`, `analyze_docs`) are available, prefer them over loading entire large Markdown specifications into context.
 2. **Build requirement & check inventory:** Extract every testable requirement, contract, business rule, and explicit/implied check rule from the specs into numbered audit items (`AUD-01`, `AUD-02`, ...).
 3. **Trace code & tests (read-only):** For each item, trace from entry points (routes, UI handlers, CLI, jobs) down through validation, authz, domain logic, DB/constraints, and error handling—checking against the audit checklist above.
 4. **Surface implicit check gaps:** Even where a spec only states a high-level rule (e.g., "users can update their own orders while pending"), verify all implied checks (auth, ownership, `status == pending`, field validation, concurrent update safety, proper error code). Clearly distinguish **Spec-Explicit Missing Checks** from **Implicit Contract/Defensive Check Gaps**.

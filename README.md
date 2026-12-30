@@ -84,6 +84,11 @@ After [installing](#installation) rules and skills into your project, run `mk-ag
 mk-reverse → [confirm] → mk-design (promote into docs/design/) → [approve] → delete docs/reverse/
 ```
 
+### Parallel team development
+
+- **Granular `docs/design/<feature>.md`:** Split design files by cohesive feature/domain boundary rather than growing a monolithic file, minimizing merge conflicts when multiple branches update specs in parallel.
+- **Cross-environment `.chg/` handoff:** Keep `.chg/` gitignored to avoid stale checklist clutter in Git history. When handing off in-progress work across teammates, machines, worktrees, or cloud agents, mirror the checklist items in the PR description or external Issue body instead of committing `.chg/`.
+
 ## Target project layout
 
 ```text
