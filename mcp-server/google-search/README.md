@@ -1,32 +1,40 @@
 # google-search MCP server
 
-Google Search Grounding MCP server (stdio) using `google-genai` (Vertex AI or Gemini API) with environment-variable configuration for the model name and API key.
+Google Search Grounding MCP server (stdio) using `google-genai` (`vertex_express`, `vertex_adc`, or `gemini_api`).
 
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/) (Python 3.11+)
-- Dependencies are declared inline via PEP 723 metadata in `google_search_mcp.py` (`mcp>=2.0.0,<3` using `MCPServer`, `google-genai`).
+- Dependencies are declared inline via PEP 723 metadata in `google_search_mcp.py`:
+  - `mcp>=2.0.0,<3`
+  - `google-genai>=1.56.0,<2`
+  - `google-auth>=2,<3`
+  - `httpx>=0.28,<1`
+  - `pydantic>=2,<3`
 
 ## Environment Variables
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `GOOGLE_SEARCH_API_KEY` | Yes* | — | Dedicated API key for this MCP server (highest priority) |
-| `VERTEX_API_KEY` | Yes* | — | Vertex AI API key (used if `GOOGLE_SEARCH_API_KEY` is not set) |
-| `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Optional | — | Fallback API key env vars when neither of the above is set |
-| `GOOGLE_SEARCH_MODEL` | No | `gemini-2.5-flash` | Gemini model name used for Google Search Grounding |
-| `GOOGLE_SEARCH_VERTEXAI` | No | `true` | Set `false` to use the Gemini Developer API instead of Vertex AI |
+| `GOOGLE_SEARCH_BACKEND` | Yes | — | Backend mode: `vertex_express`, `vertex_adc`, or `gemini_api` |
+| `GOOGLE_SEARCH_MODEL` | Yes | — | Gemini model ID used for Google Search Grounding |
+| `GOOGLE_SEARCH_API_KEY` | For `vertex_express` / `gemini_api` | — | Dedicated API key (no implicit fallback to `VERTEX_API_KEY`, `GEMINI_API_KEY`, or `GOOGLE_API_KEY`) |
+| `GOOGLE_CLOUD_PROJECT` | For `vertex_adc` | — | Google Cloud project ID |
+| `GOOGLE_CLOUD_LOCATION` | For `vertex_adc` | — | Google Cloud location |
 | `GOOGLE_SEARCH_TIMEOUT_MS` | No | `30000` | Request timeout in milliseconds (`1000`–`120000`) |
+| `GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS` | No | `false` | `true` or `false`. Must be `true` on hosts that render Google Search suggestions; when `false`, calls return `HOST_RENDERING_NOT_CONFIGURED` without making external requests |
 
-\* At least one API key environment variable must be set. Never hardcode or commit real API keys into repository config files; inject them via your shell or secret manager.
+Never hardcode or commit real API keys into repository config files; inject them via your shell or secret manager.
 
 ## Run
 
-From the repository root:
+From the repository root (example using `vertex_express`):
 
 ```bash
-export VERTEX_API_KEY="<your-api-key>"
+export GOOGLE_SEARCH_BACKEND="vertex_express"
+export GOOGLE_SEARCH_API_KEY="<your-api-key>"
 export GOOGLE_SEARCH_MODEL="gemini-2.5-flash"
+export GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS="true"
 uv run --script mcp-server/google-search/google_search_mcp.py
 ```
 
@@ -41,8 +49,10 @@ When installed into a project under `.mcp/` via `tools/mcp-gen/generate-mcp.py`:
       "command": "uv",
       "args": ["run", "--script", ".mcp/google-search/google_search_mcp.py"],
       "env": {
-        "VERTEX_API_KEY": "${VERTEX_API_KEY}",
-        "GOOGLE_SEARCH_MODEL": "gemini-2.5-flash"
+        "GOOGLE_SEARCH_BACKEND": "vertex_express",
+        "GOOGLE_SEARCH_API_KEY": "${GOOGLE_SEARCH_API_KEY}",
+        "GOOGLE_SEARCH_MODEL": "gemini-2.5-flash",
+        "GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS": "true"
       }
     }
   }
@@ -51,10 +61,21 @@ When installed into a project under `.mcp/` via `tools/mcp-gen/generate-mcp.py`:
 
 ## Tools
 
-- `web_search(query, include_sources=True, max_chars=8000)`
-  - Queries Google Search via Gemini Grounding (`google_search` tool).
-  - Appends grounded `Sources:` links when available (`include_sources=True`).
-  - Returns safe error messages without leaking API keys when configuration or upstream API calls fail.
+- `web_search(query)`
+  - Input: `query` (string, 1–2000 characters; strict schema, extra fields forbidden; whitespace-only rejected).
+  - Output:
+    - `content` (text): concise answer with inline citation markers (`[1]`) and a `Sources:` list (no repeated JSON citation segments). When UTF-8 segment positions cannot be verified, markers are omitted rather than guessed. For non-`ok` statuses, returns a short status message.
+    - `structured_content`:
+      - `status`: `"ok"`, `"no_grounding"`, `"incomplete"`, `"blocked"`, or `"no_answer"`
+      - `answer`: grounded answer text (only set when `status` is `"ok"`, not truncated post-generation)
+      - `sources`: deduplicated list of `{ id, title, uri }` (`http`/`https` URLs only)
+      - `citations`: list of `{ segment, source_ids }` matching segments present in `answer`
+  - Diagnostic logs record `finish_reason`, `search_query_count`, `support_count`, `accepted_citation_count`, `unplaced_support_count`, and `grounding_detail` (for `no_grounding`: `no_queries_or_supports_observed`, `queries_without_supports`, or `no_support_accepted`).
+  - `status: "ok"` means the answer contains at least one valid citation; it does not guarantee every claim is correct.
+  - When returned by the API, Google Search suggestions HTML is placed only in `_meta["google-search/searchSuggestionsHtml"]`.
+  - Concurrency is limited to 2 simultaneous requests (additional calls immediately fail with `BUSY`).
+  - Only retryable HTTP statuses (`429`, `500`, `502`, `503`, `504`) are retried once within the single request timeout budget.
+  - Errors return safe codes without leaking secrets (`UNKNOWN_TOOL`, `INVALID_QUERY`, `HOST_RENDERING_NOT_CONFIGURED`, `BUSY`, `TIMEOUT`, `RATE_LIMITED`, `AUTH_FAILED`, `MODEL_NOT_FOUND`, `INVALID_REQUEST`, `UPSTREAM_ERROR`, `TRANSPORT_ERROR`, `SEARCH_FAILED`).
 
 ## Unit Tests
 

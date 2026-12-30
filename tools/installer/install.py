@@ -122,7 +122,7 @@ def _mcp_target_and_config(
     if scope == "project":
         shared = project_root / ".mcp"
         mapping = {
-            "copilot": (shared, project_root / ".github" / "mcp.json", "servers", True),
+            "copilot": (shared, project_root / ".github" / "mcp.json", "mcpServers", True),
             "antigravity": (shared, project_root / ".agents" / "mcp_config.json", "mcpServers", False),
             "claude": (shared, project_root / ".mcp.json", "mcpServers", True),
         }
