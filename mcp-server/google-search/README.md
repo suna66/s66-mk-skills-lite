@@ -21,6 +21,7 @@ Google Search Grounding MCP server (stdio) using `google-genai` (`vertex_express
 | `GOOGLE_SEARCH_API_KEY` | For `vertex_express` / `gemini_api` | — | Dedicated API key (no implicit fallback to `VERTEX_API_KEY`, `GEMINI_API_KEY`, or `GOOGLE_API_KEY`) |
 | `GOOGLE_CLOUD_PROJECT` | For `vertex_adc` | — | Google Cloud project ID |
 | `GOOGLE_CLOUD_LOCATION` | For `vertex_adc` | — | Google Cloud location |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Optional (`vertex_adc`) | — | Standard ADC env var pointing to a service account JSON key file (read by `google.auth.default()`, not by `GOOGLE_SEARCH_API_KEY`). Not needed when using `gcloud auth application-default login` |
 | `GOOGLE_SEARCH_TIMEOUT_MS` | No | `30000` | Request timeout in milliseconds (`1000`–`120000`) |
 | `GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS` | No | `false` | `true` or `false`. Must be `true` on hosts that render Google Search suggestions; when `false`, calls return `HOST_RENDERING_NOT_CONFIGURED` without making external requests |
 
@@ -51,6 +52,27 @@ When installed into a project under `.mcp/` via `tools/mcp-gen/generate-mcp.py`:
       "env": {
         "GOOGLE_SEARCH_BACKEND": "vertex_express",
         "GOOGLE_SEARCH_API_KEY": "${GOOGLE_SEARCH_API_KEY}",
+        "GOOGLE_SEARCH_MODEL": "gemini-2.5-flash",
+        "GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS": "true"
+      }
+    }
+  }
+}
+```
+
+Example using `vertex_adc` with a service account JSON key file (`GOOGLE_APPLICATION_CREDENTIALS` can be omitted when using `gcloud auth application-default login`):
+
+```json
+{
+  "mcpServers": {
+    "google-search": {
+      "command": "uv",
+      "args": ["run", "--script", ".mcp/google-search/google_search_mcp.py"],
+      "env": {
+        "GOOGLE_SEARCH_BACKEND": "vertex_adc",
+        "GOOGLE_CLOUD_PROJECT": "${GOOGLE_CLOUD_PROJECT}",
+        "GOOGLE_CLOUD_LOCATION": "${GOOGLE_CLOUD_LOCATION}",
+        "GOOGLE_APPLICATION_CREDENTIALS": "${GOOGLE_APPLICATION_CREDENTIALS}",
         "GOOGLE_SEARCH_MODEL": "gemini-2.5-flash",
         "GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS": "true"
       }
