@@ -58,6 +58,19 @@ def _matches_any(rel_posix: str, patterns: tuple[str, ...]) -> bool:
     return False
 
 
+def _matches_exclude(rel_posix: str, patterns: tuple[str, ...]) -> bool:
+    """Match a path or any of its ancestor directory prefixes against exclude patterns."""
+    clean = rel_posix.strip("/")
+    parts = [p for p in clean.split("/") if p]
+    if not parts:
+        return False
+    for idx in range(1, len(parts) + 1):
+        prefix = "/".join(parts[:idx])
+        if _matches_any(prefix, patterns):
+            return True
+    return False
+
+
 def _is_reparse_or_symlink(path: Path) -> bool:
     try:
         st = path.lstat()
@@ -111,7 +124,7 @@ class DocumentIndex:
         return resolved.relative_to(self.root).as_posix()
 
     def is_allowed_file(self, rel_posix: str) -> bool:
-        if _matches_any(rel_posix, self.config.project.exclude):
+        if _matches_exclude(rel_posix, self.config.project.exclude):
             return False
         return _matches_any(rel_posix, self.config.project.include)
 
@@ -133,6 +146,10 @@ class DocumentIndex:
                     seen.add(rel)
                     results.append(rel)
                 continue
+            if resolved != self.root:
+                target_rel = self.to_relative_posix(resolved)
+                if _matches_exclude(target_rel, self.config.project.exclude):
+                    continue
             for dirpath, dirnames, filenames in os.walk(resolved, followlinks=False):
                 current_dir = Path(dirpath)
                 kept_dirs: list[str] = []
@@ -144,7 +161,7 @@ class DocumentIndex:
                         sub_rel = self.to_relative_posix(sub)
                     except ValueError:
                         continue
-                    if _matches_any(sub_rel, self.config.project.exclude):
+                    if _matches_exclude(sub_rel, self.config.project.exclude):
                         continue
                     kept_dirs.append(dname)
                 dirnames[:] = kept_dirs

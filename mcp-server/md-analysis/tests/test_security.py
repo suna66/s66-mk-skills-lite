@@ -97,6 +97,27 @@ class SecurityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "size limit"):
                 index.get_document("big.md")
 
+    def test_trailing_slash_and_dir_excludes_block_direct_access(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "secrets" / "nested").mkdir(parents=True)
+            (root / "docs").mkdir()
+            (root / "secrets" / "keys.md").write_text("# Keys\nsecret\n", encoding="utf-8")
+            (root / "secrets" / "nested" / "deep.md").write_text("# Deep\n", encoding="utf-8")
+            (root / "docs" / "ok.md").write_text("# OK\n", encoding="utf-8")
+
+            cfg = AppConfig(
+                project=ProjectConfig(root=root, exclude=("secrets/",)),
+            )
+            index = DocumentIndex(cfg)
+            self.assertEqual(index.iter_files(["."]), ["docs/ok.md"])
+            self.assertEqual(index.iter_files(["secrets"]), [])
+            self.assertEqual(index.iter_files(["secrets/keys.md"]), [])
+            with self.assertRaisesRegex(ValueError, "excluded"):
+                index.get_document("secrets/keys.md")
+            with self.assertRaisesRegex(ValueError, "excluded"):
+                index.get_document("secrets/nested/deep.md")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,11 +10,6 @@ import re
 from markdown_analysis_mcp.models import DocumentRecord, SectionRecord
 from markdown_analysis_mcp.token_budget import estimate_json_tokens
 
-try:
-    from rank_bm25 import BM25Okapi
-except ImportError:
-    BM25Okapi = None
-
 _ASCII_TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9_.-]*[a-z0-9]|[a-z0-9]+")
 _CJK_RUN_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]+")
 
@@ -35,11 +30,8 @@ def tokenize(text: str) -> list[str]:
 def _bm25_scores(corpus: list[list[str]], query_tokens: list[str]) -> list[float]:
     if not corpus or not query_tokens:
         return [0.0] * len(corpus)
-    if BM25Okapi is not None:
-        scores = BM25Okapi(corpus).get_scores(query_tokens)
-        return [max(0.0, float(s)) for s in scores]
-
-    # Pure-Python BM25Okapi fallback (k1=1.5, b=0.75).
+    # Deterministic BM25 with non-negative Lucene IDF (k1=1.5, b=0.75) so small/single-section
+    # corpora and common terms never collapse to zero or invert ranking.
     k1 = 1.5
     b = 0.75
     n_docs = len(corpus)

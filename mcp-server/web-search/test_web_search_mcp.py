@@ -321,6 +321,87 @@ class WebSearchMcpTests(unittest.TestCase):
             self.assertNotIn("secretpass", msg)
             self.assertNotIn("proxy.internal", msg)
 
+    def test_cross_host_redirect_on_shared_ip_uses_fresh_client(self) -> None:
+        client_instances = 0
+        calls: list[tuple[int, str, str, str]] = []
+
+        class _Client:
+            def __init__(self, **kwargs):
+                nonlocal client_instances
+                client_instances += 1
+                self.instance_id = client_instances
+                self.kwargs = kwargs
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            @contextlib.contextmanager
+            def stream(self, method, url, headers=None, extensions=None):
+                host_hdr = (headers or {}).get("Host", "")
+                sni = str((extensions or {}).get("sni_hostname", ""))
+                calls.append((self.instance_id, url, host_hdr, sni))
+                if len(calls) == 1:
+                    yield _FakeResponse(
+                        status_code=302,
+                        headers={"location": "https://b.example/target", "content-length": "0"},
+                    )
+                else:
+                    yield _FakeResponse(status_code=200, body=b"ok from b")
+
+        shared_ip = [(2, 1, 6, "", ("93.184.216.34", 443))]
+        with (
+            mock.patch.dict(os.environ, {"WEB_SEARCH_PROXY_MODE": "direct"}, clear=True),
+            mock.patch.object(MOD.httpx, "Client", _Client),
+            mock.patch.object(MOD.socket, "getaddrinfo", return_value=shared_ip),
+        ):
+            body, _ = MOD._fetch_content("https://a.example/start")
+            self.assertEqual(body, "ok from b")
+            self.assertEqual(len(calls), 2)
+            # Must not reuse the TLS connection pool from a.example for b.example on the same IP.
+            self.assertNotEqual(calls[0][0], calls[1][0])
+            self.assertEqual(calls[0][3], "a.example")
+            self.assertEqual(calls[1][3], "b.example")
+
+    def test_blocks_obfuscated_ipv4_and_internal_hostnames(self) -> None:
+        for bad_host in (
+            "",
+            "2130706433",
+            "2852039166",
+            "127.1",
+            "127.0.1",
+            "0x7f000001",
+            "0x7f.0.0.1",
+            "0177.0.0.1",
+            "intranet",
+            "jenkins",
+            "metadata.google.internal",
+            "service.localdomain",
+            "router.home.arpa",
+        ):
+            self.assertTrue(MOD._is_disallowed_host(bad_host), f"Expected blocked: {bad_host}")
+        self.assertFalse(MOD._is_disallowed_host("93.184.216.34"))
+        self.assertFalse(MOD._is_disallowed_host("docs.python.org"))
+        with self.assertRaises(ValueError):
+            MOD._normalize_url("http://./path")
+
+    def test_short_page_not_truncated_and_bm25_never_inverts_common_terms(self) -> None:
+        short_page = "Intro about API.\n\nCode example without repeating query."
+        with mock.patch.object(MOD, "_fetch_content", return_value=(short_page, False)):
+            out = MOD.fetch_page_content(
+                "https://example.com/short", query="API", max_chars=2000, mode="relevant"
+            )
+            self.assertEqual(out, short_page)
+
+        # Even when a query term appears in 2 of 3 passages (which makes BM25Okapi IDF negative),
+        # matching passages must still outrank the unrelated passage.
+        text = "API key auth guide.\n\nAPI key auth rotation.\n\nCompletely unrelated footer."
+        ranked = MOD._rank_passages(text, "API", 45)
+        self.assertIn("API", ranked)
+        self.assertNotIn("unrelated", ranked)
+
 
 if __name__ == "__main__":
     unittest.main()

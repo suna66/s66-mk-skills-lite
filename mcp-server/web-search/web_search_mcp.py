@@ -14,6 +14,7 @@
 import codecs
 import ipaddress
 import logging
+import math
 import os
 import re
 import socket
@@ -28,7 +29,6 @@ from cachetools import TTLCache
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
 from mcp.server.fastmcp import FastMCP
-from rank_bm25 import BM25Okapi
 
 mcp = FastMCP("web-search-and-reader")
 _SEARCH_CACHE = TTLCache(maxsize=256, ttl=1800)
@@ -112,14 +112,32 @@ def _is_public_ip(ip_text: str) -> bool:
     )
 
 
+_DISALLOWED_HOST_SUFFIXES = (
+    ".localhost",
+    ".local",
+    ".internal",
+    ".localdomain",
+    ".home.arpa",
+)
+_NUMERIC_TLD_RE = re.compile(r"^(?:[0-9]+|0[xX][0-9a-fA-F]+)$")
+
+
 def _is_disallowed_host(host: str) -> bool:
-    if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+    cleaned = host.strip().lower().rstrip(".")
+    if not cleaned:
+        return True
+    if cleaned == "localhost" or cleaned.endswith(_DISALLOWED_HOST_SUFFIXES):
         return True
     try:
-        ipaddress.ip_address(host.split("%", 1)[0])
+        ipaddress.ip_address(cleaned.split("%", 1)[0])
     except ValueError:
+        if "." not in cleaned:
+            return True
+        labels = cleaned.split(".")
+        if any(not label for label in labels) or _NUMERIC_TLD_RE.fullmatch(labels[-1]):
+            return True
         return False
-    return not _is_public_ip(host)
+    return not _is_public_ip(cleaned)
 
 
 def _normalize_url(url: str) -> str:
@@ -129,6 +147,8 @@ def _normalize_url(url: str) -> str:
     if parts.username or parts.password:
         raise ValueError("Credentials in URLs are not allowed")
     host = parts.hostname.lower().rstrip(".")
+    if not host:
+        raise ValueError("Only public HTTP(S) URLs are supported")
     try:
         port = parts.port
     except ValueError as exc:
@@ -268,29 +288,30 @@ def _fetch_content(url: str) -> tuple[str, bool]:
     proxy, trust_env = get_proxy_config()
     use_proxy = bool(proxy)
     deadline = time.monotonic() + _MAX_DOWNLOAD_SECONDS
-    with httpx.Client(
-        proxy=proxy,
-        follow_redirects=False,
-        timeout=httpx.Timeout(12.0),
-        trust_env=trust_env,
-        verify=True,
-    ) as client:
-        for _ in range(_MAX_REDIRECTS + 1):
-            if time.monotonic() >= deadline:
-                raise ValueError("Page download timed out")
-            if use_proxy:
-                current, _, _ = _validate_url_static(current)
-                attempts: list[tuple[str, dict[str, str], dict[str, object]]] = [
-                    (current, _HEADERS, {})
-                ]
-            else:
-                current, host, port, pinned_ips = _resolve_and_validate_url(current)
-                attempts = [
-                    _build_pinned_request(current, host, port, ip) for ip in pinned_ips
-                ]
+    for _ in range(_MAX_REDIRECTS + 1):
+        if time.monotonic() >= deadline:
+            raise ValueError("Page download timed out")
+        if use_proxy:
+            current, _, _ = _validate_url_static(current)
+            attempts: list[tuple[str, dict[str, str], dict[str, object]]] = [
+                (current, _HEADERS, {})
+            ]
+        else:
+            current, host, port, pinned_ips = _resolve_and_validate_url(current)
+            attempts = [
+                _build_pinned_request(current, host, port, ip) for ip in pinned_ips
+            ]
 
-            last_conn_err: Exception | None = None
-            redirect_to: str | None = None
+        last_conn_err: Exception | None = None
+        redirect_to: str | None = None
+        # Use a fresh client per hop so IP-pinned TLS connections are never reused across hosts.
+        with httpx.Client(
+            proxy=proxy,
+            follow_redirects=False,
+            timeout=httpx.Timeout(12.0),
+            trust_env=trust_env,
+            verify=True,
+        ) as client:
             for req_url, headers, extensions in attempts:
                 try:
                     with client.stream("GET", req_url, headers=headers, extensions=extensions) as response:
@@ -305,11 +326,11 @@ def _fetch_content(url: str) -> tuple[str, bool]:
                     last_conn_err = exc
                     continue
 
-            if redirect_to is not None:
-                current = redirect_to
-                continue
-            if last_conn_err is not None:
-                raise last_conn_err
+        if redirect_to is not None:
+            current = redirect_to
+            continue
+        if last_conn_err is not None:
+            raise last_conn_err
     raise ValueError("Too many redirects")
 
 
@@ -326,6 +347,40 @@ def _tokens(text: str) -> list[str]:
     return words + cjk_tokens
 
 
+def _bm25_scores(corpus: list[list[str]], query_tokens: list[str]) -> list[float]:
+    """Compute BM25 scores with non-negative Lucene IDF so common terms never invert ranking."""
+    n_docs = len(corpus)
+    if not n_docs or not query_tokens:
+        return [0.0] * n_docs
+    k1 = 1.5
+    b = 0.75
+    doc_lens = [len(doc) for doc in corpus]
+    avgdl = sum(doc_lens) / n_docs or 1.0
+    doc_freqs: dict[str, int] = {}
+    for doc in corpus:
+        for tok in set(doc):
+            doc_freqs[tok] = doc_freqs.get(tok, 0) + 1
+
+    idf = {
+        term: math.log((n_docs - doc_freqs.get(term, 0) + 0.5) / (doc_freqs.get(term, 0) + 0.5) + 1.0)
+        for term in set(query_tokens)
+    }
+    scores: list[float] = []
+    for doc, dl in zip(corpus, doc_lens, strict=True):
+        tf_map: dict[str, int] = {}
+        for tok in doc:
+            tf_map[tok] = tf_map.get(tok, 0) + 1
+        score = 0.0
+        for term in query_tokens:
+            tf = tf_map.get(term, 0)
+            if tf == 0:
+                continue
+            denom = tf + k1 * (1.0 - b + b * dl / avgdl)
+            score += idf[term] * (tf * (k1 + 1.0)) / denom
+        scores.append(score)
+    return scores
+
+
 def _rank_passages(text: str, query: str, limit: int) -> str:
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n|(?<=。)\n", text) if p.strip()]
     # Long paragraphs are split into bounded windows for more precise ranking.
@@ -334,7 +389,7 @@ def _rank_passages(text: str, query: str, limit: int) -> str:
     if not passages or not terms:
         return text[:limit]
     corpus = [_tokens(p) or ["__empty__"] for p in passages]
-    scores = BM25Okapi(corpus).get_scores(terms)
+    scores = _bm25_scores(corpus, terms)
     ranked = sorted(range(len(passages)), key=lambda i: (-float(scores[i]), i))
     selected = []
     used = 0
@@ -432,6 +487,8 @@ def search_web(query: str, max_results: int = 5, detail: str = "compact") -> dic
         return {"status": "error", "results": [], "error_kind": "invalid_input", "error": "query must not be empty"}
     if detail not in {"compact", "normal", "urls"}:
         return {"status": "error", "results": [], "error_kind": "invalid_input", "error": "detail must be compact, normal, or urls"}
+    if isinstance(max_results, bool):
+        return {"status": "error", "results": [], "error_kind": "invalid_input", "error": "max_results must be an integer"}
     try:
         max_results = max(1, min(int(max_results), 10))
     except (ValueError, TypeError):
@@ -459,11 +516,10 @@ def search_web(query: str, max_results: int = 5, detail: str = "compact") -> dic
         seen: set[str] = set()
         for row in raw:
             try:
-                url = _normalize_url(row.get("href", ""))
+                url, _, _ = _validate_url_static(row.get("href", ""))
             except (ValueError, TypeError):
                 continue
-            host = urlsplit(url).hostname or ""
-            if _is_disallowed_host(host) or url in seen:
+            if url in seen:
                 continue
             seen.add(url)
             if detail == "urls":
@@ -503,6 +559,8 @@ def fetch_page_content(url: str, query: str = "", max_chars: int = 2000,
     """
     if mode not in {"relevant", "beginning", "full"}:
         return "Error: mode must be relevant, beginning, or full"
+    if isinstance(max_chars, bool):
+        return "Error: max_chars must be an integer"
     try:
         max_chars = max(200, min(int(max_chars), 12000))
     except (ValueError, TypeError):
@@ -523,9 +581,9 @@ def fetch_page_content(url: str, query: str = "", max_chars: int = 2000,
             if len(extracted) <= _PAGE_CACHE.maxsize:
                 with _LOCK:
                     _PAGE_CACHE[normalized] = extracted
-        has_query = mode == "relevant" and bool(_clean(query))
-        if len(extracted) <= max_chars and not has_query:
+        if len(extracted) <= max_chars:
             return extracted
+        has_query = mode == "relevant" and bool(_clean(query))
         content_limit = max(1, max_chars - len(_TRUNCATED_SUFFIX))
         if has_query:
             content = _rank_passages(extracted, query, content_limit)

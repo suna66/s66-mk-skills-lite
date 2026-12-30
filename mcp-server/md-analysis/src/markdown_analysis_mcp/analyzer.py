@@ -10,7 +10,7 @@ from markdown_analysis_mcp.indexer import DocumentIndex
 from markdown_analysis_mcp.models import DocumentRecord
 from markdown_analysis_mcp.references import collect_references
 from markdown_analysis_mcp.search import search_sections
-from markdown_analysis_mcp.token_budget import estimate_json_tokens
+from markdown_analysis_mcp.token_budget import estimate_json_tokens, slice_text_by_blocks
 
 _VALID_ANALYSIS = {"related_sections", "references", "constraints", "diagrams"}
 _CONSTRAINT_RE = re.compile(
@@ -76,6 +76,37 @@ def extract_constraints(docs: list[DocumentRecord], query: str) -> list[dict[str
     return results
 
 
+def _fit_oversized_item(
+    payload: dict[str, object],
+    target_list: list[dict[str, object]],
+    item: dict[str, object],
+    max_tokens: int,
+) -> dict[str, object]:
+    """Shrink an oversized first-page diagram item so output stays within max_tokens."""
+    if estimate_json_tokens(payload) <= max_tokens:
+        return item
+    fitted = dict(item)
+    if isinstance(fitted.get("source"), str):
+        raw_source = fitted["source"]
+        fitted["source"] = ""
+        fitted["source_truncated"] = True
+        target_list[-1] = fitted
+        overhead = estimate_json_tokens(payload)
+        remaining = max(1, max_tokens - overhead)
+        chunk, _ = slice_text_by_blocks(raw_source, remaining, 0)
+        fitted["source"] = chunk
+        return fitted
+    if "details" in fitted or "relations" in fitted:
+        fitted.pop("details", None)
+        if isinstance(fitted.get("relations"), list):
+            fitted["relations"] = fitted["relations"][:10]
+        if isinstance(fitted.get("elements"), list):
+            fitted["elements"] = fitted["elements"][:12]
+        fitted["truncated"] = True
+        return fitted
+    return item
+
+
 def analyze_documents(
     index: DocumentIndex,
     query: str,
@@ -133,9 +164,8 @@ def analyze_documents(
         constraints_out = extract_constraints(expanded_docs, clean_query)
 
     diagrams_out: list[dict[str, object]] = []
-    if "diagrams" in requested:
-        source_docs = expanded_docs if expanded_docs else docs
-        for doc in source_docs:
+    if "diagrams" in requested and expanded_docs:
+        for doc in expanded_docs:
             for diag in doc.diagrams:
                 diagrams_out.append(diag.to_output(detail=diagram_detail, query=clean_query))
 
@@ -197,9 +227,11 @@ def analyze_documents(
         target_list.append(item)
         payload["truncated"] = True
         payload["next_cursor"] = _encode_analysis_cursor(offset + consumed + 1)
-        if consumed > 0 and estimate_json_tokens(payload) > max_tokens:
-            target_list.pop()
-            break
+        if estimate_json_tokens(payload) > max_tokens:
+            if consumed > 0:
+                target_list.pop()
+                break
+            target_list[-1] = _fit_oversized_item(payload, target_list, item, max_tokens)
         consumed += 1
 
     next_offset = offset + consumed

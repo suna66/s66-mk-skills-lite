@@ -55,15 +55,20 @@ class MarkdownAnalysisService:
         output_mode: str | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
+        if isinstance(max_results, bool):
+            return {"status": "error", "error": "max_results must be an integer"}
         try:
             limit = max(1, min(int(max_results), self.config.search.max_results))
         except (ValueError, TypeError):
             return {"status": "error", "error": "max_results must be an integer"}
-        budget = clamp_budget(
-            max_tokens,
-            self.config.tokens.search_docs,
-            self.config.tokens.search_hard_limit,
-        )
+        try:
+            budget = clamp_budget(
+                max_tokens,
+                self.config.tokens.search_docs,
+                self.config.tokens.search_hard_limit,
+            )
+        except (ValueError, TypeError):
+            return {"status": "error", "error": "max_tokens must be an integer"}
         effective_mode = mode or self.config.search.default_mode
         effective_output = output_mode or self.config.tokens.default_mode
         try:
@@ -122,11 +127,14 @@ class MarkdownAnalysisService:
         except ValueError:
             return {"status": "error", "error": "Invalid cursor"}
 
-        budget = clamp_budget(
-            max_tokens,
-            self.config.tokens.get_section,
-            self.config.tokens.hard_limit,
-        )
+        try:
+            budget = clamp_budget(
+                max_tokens,
+                self.config.tokens.get_section,
+                self.config.tokens.hard_limit,
+            )
+        except (ValueError, TypeError):
+            return {"status": "error", "error": "max_tokens must be an integer"}
         try:
             doc = self.index.get_document(file)
         except (FileNotFoundError, OSError, ValueError) as exc:
@@ -149,11 +157,16 @@ class MarkdownAnalysisService:
         full_text, start_line, end_line = self._collect_section_span(
             doc.sections, target_idx, include_children, doc.lines
         )
-        all_diagrams = [
-            diag.to_output(detail=detail)
-            for diag in doc.diagrams
-            if start_line <= diag.start_line <= end_line
-        ]
+        # Include diagrams only on the initial page so follow-up cursor pages keep full text budget.
+        all_diagrams = (
+            [
+                diag.to_output(detail=detail)
+                for diag in doc.diagrams
+                if start_line <= diag.start_line <= end_line
+            ]
+            if offset == 0
+            else []
+        )
 
         # Enforce token budget across both diagrams metadata and section content.
         base_envelope: dict[str, object] = {
@@ -215,15 +228,20 @@ class MarkdownAnalysisService:
         max_tokens: int | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
+        if isinstance(max_depth, bool):
+            return {"status": "error", "error": "max_depth must be an integer"}
         try:
             depth = int(max_depth)
         except (ValueError, TypeError):
             return {"status": "error", "error": "max_depth must be an integer"}
-        budget = clamp_budget(
-            max_tokens,
-            self.config.tokens.analyze_docs,
-            self.config.tokens.hard_limit,
-        )
+        try:
+            budget = clamp_budget(
+                max_tokens,
+                self.config.tokens.analyze_docs,
+                self.config.tokens.hard_limit,
+            )
+        except (ValueError, TypeError):
+            return {"status": "error", "error": "max_tokens must be an integer"}
         detail = diagram_detail or self.config.diagrams.default_detail
         try:
             return analyze_documents(

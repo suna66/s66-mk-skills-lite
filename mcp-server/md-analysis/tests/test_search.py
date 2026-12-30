@@ -63,6 +63,61 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(bad["status"], "error")
         self.assertIn("cursor", str(bad["error"]).lower())
 
+    def test_mk_devteam_lite_id_exact_and_hybrid_boost(self) -> None:
+        cfg = AppConfig()
+        docs = [
+            parse_document(
+                file_path="docs/design/auth.md",
+                raw_text=(
+                    "# Auth\n"
+                    "## Overview\n"
+                    "General authentication notes mentioning AC-01 in passing.\n"
+                    "## Acceptance Criteria\n"
+                    "- AC-01: Issue session cookie on valid TOTP.\n"
+                ),
+                mtime_ns=1,
+                file_size=160,
+                config=cfg,
+            ),
+            parse_document(
+                file_path="docs/qa/auth.md",
+                raw_text=(
+                    "# Auth QA\n"
+                    "| QA-01 | API | P0 | Valid TOTP | POST /api/auth/mfa | 200 OK (AC-01) |\n"
+                ),
+                mtime_ns=1,
+                file_size=100,
+                config=cfg,
+            ),
+        ]
+        exact = search_sections(docs, "QA-01", mode="exact", output_mode="standard")
+        self.assertEqual(exact["status"], "ok")
+        self.assertEqual(exact["total_matches"], 1)
+        self.assertEqual(exact["results"][0]["file"], "docs/qa/auth.md")
+        self.assertEqual(exact["results"][0]["score"], 1.0)
+        self.assertIn("QA-01", exact["results"][0]["requirement_ids"])
+        self.assertIn("AC-01", exact["results"][0]["requirement_ids"])
+
+        hybrid = search_sections(docs, "AC-01", mode="hybrid", output_mode="standard")
+        self.assertEqual(hybrid["status"], "ok")
+        self.assertGreaterEqual(hybrid["total_matches"], 2)
+        for item in hybrid["results"]:
+            self.assertIn("AC-01", item["requirement_ids"])
+
+    def test_single_section_hybrid_multiword_search_matches(self) -> None:
+        cfg = AppConfig()
+        doc = parse_document(
+            file_path="docs/design/overview.md",
+            raw_text="# Overview\nUser authentication uses signed JWT tokens.\n",
+            mtime_ns=1,
+            file_size=60,
+            config=cfg,
+        )
+        res = search_sections([doc], "JWT authentication", mode="hybrid")
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["total_matches"], 1)
+        self.assertGreater(float(res["results"][0]["score"]), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

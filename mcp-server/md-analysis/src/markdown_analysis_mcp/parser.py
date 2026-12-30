@@ -18,6 +18,9 @@ from markdown_analysis_mcp.models import (
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\)")
+_ASCII_ID_ADJACENT = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+)
 
 
 def _make_section_id(
@@ -45,9 +48,15 @@ def _compile_req_patterns(patterns: tuple[str, ...]) -> list[re.Pattern[str]]:
 def _extract_requirement_ids(text: str, patterns: list[re.Pattern[str]]) -> tuple[str, ...]:
     found: list[str] = []
     seen: set[str] = set()
+    text_len = len(text)
     for pat in patterns:
-        for match in pat.findall(text):
-            token = match if isinstance(match, str) else match[0]
+        for match in pat.finditer(text):
+            start, end = match.span()
+            if start > 0 and text[start - 1] in _ASCII_ID_ADJACENT:
+                continue
+            if end < text_len and text[end] in _ASCII_ID_ADJACENT:
+                continue
+            token = match.group(0)
             if token and token not in seen:
                 seen.add(token)
                 found.append(token)

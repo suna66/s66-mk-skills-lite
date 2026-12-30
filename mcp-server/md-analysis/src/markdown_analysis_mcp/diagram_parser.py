@@ -13,6 +13,7 @@ _MERMAID_NODE_RE = re.compile(
     r"(?:"
     r"\[\[(.*?)\]\]|"
     r"\[\((.*?)\)\]|"
+    r"\(\[(.*?)\]\)|"
     r"\(\((.*?)\)\)|"
     r"\[(.*?)\]|"
     r"\{(.*?)\}|"
@@ -34,6 +35,13 @@ _MERMAID_CLASS_DECL_RE = re.compile(r"^\s*class\s+([A-Za-z0-9_.-]+)(?:\s*\{)?\s*
 _MERMAID_CLASS_REL_RE = re.compile(
     r"^\s*([A-Za-z0-9_.-]+?)\s*(<\|--|--\|>|\*--|o--|--\*|--o|<--|-->|--|\.\.>|\.\.\|>|<\|\.\.)\s*"
     r"([A-Za-z0-9_.-]+)(?:\s*:\s*(.+))?\s*$"
+)
+_PUML_CLASS_REL_RE = re.compile(
+    r'^\s*"?([A-Za-z0-9_.-]+?)"?\s*'
+    r'(?:"[^"]*"\s+)?'
+    r"(<\|--|--\|>|<\|-|-\|>|\*--|o--|--\*|--o|<--|-->|<-|->|--|\.\.>|\.\.\|>|<\|\.\.|\.\.)\s*"
+    r'(?:"[^"]*"\s+)?'
+    r'"?([A-Za-z0-9_.-]+)"?(?:\s*:\s*(.+))?\s*$'
 )
 
 _PUML_PARTICIPANT_RE = re.compile(
@@ -83,9 +91,47 @@ def _parse_mermaid_node_token(raw: str, labels: dict[str, str]) -> str:
     return labels.get(node_id, node_id)
 
 
+def _outside_label_mask(line: str) -> list[bool]:
+    """Return True at each index that lies outside quoted strings and node-label brackets."""
+    mask: list[bool] = []
+    in_quote = False
+    escape = False
+    bracket_depth = 0
+    for ch in line:
+        if in_quote:
+            mask.append(False)
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_quote = False
+            continue
+        if ch == '"':
+            in_quote = True
+            mask.append(False)
+            continue
+        if ch in "[({":
+            bracket_depth += 1
+            mask.append(False)
+            continue
+        if ch in "])}":
+            if bracket_depth > 0:
+                bracket_depth -= 1
+            mask.append(False)
+            continue
+        mask.append(bracket_depth == 0)
+    return mask
+
+
 def _split_mermaid_chain(line: str) -> list[tuple[str, str, str]]:
     """Split a Mermaid flowchart line (including chained A --> B --> C) into (src, label, dst) triples."""
-    matches = list(_MERMAID_EDGE_SPLIT_RE.finditer(line))
+    outside = _outside_label_mask(line)
+    matches = [
+        m
+        for m in _MERMAID_EDGE_SPLIT_RE.finditer(line)
+        if m.start() < len(outside) and all(outside[i] for i in range(m.start(), m.end()) if not line[i].isspace())
+    ]
     if not matches:
         return []
     triples: list[tuple[str, str, str]] = []
@@ -209,6 +255,7 @@ def _parse_class(
     is_plantuml: bool,
 ) -> tuple[list[str], list[dict[str, str]], dict[str, object]]:
     decl_re = _PUML_CLASS_DECL_RE if is_plantuml else _MERMAID_CLASS_DECL_RE
+    rel_re = _PUML_CLASS_REL_RE if is_plantuml else _MERMAID_CLASS_REL_RE
     classes: list[str] = []
     seen_classes: set[str] = set()
     members: dict[str, list[str]] = {}
@@ -235,7 +282,7 @@ def _parse_class(
                 current_class = cls_name
             continue
 
-        r_match = _MERMAID_CLASS_REL_RE.match(line)
+        r_match = rel_re.match(line)
         if r_match:
             src, op, dst, label = r_match.group(1), r_match.group(2), r_match.group(3), r_match.group(4)
             _add_unique(classes, seen_classes, src)

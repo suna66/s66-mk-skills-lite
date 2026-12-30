@@ -12,6 +12,16 @@ DEFAULT_EXCLUDE: tuple[str, ...] = (
     "**/node_modules/**",
 )
 DEFAULT_REQUIREMENT_PATTERNS: tuple[str, ...] = (
+    r"AC-[0-9]+",
+    r"QA-[0-9]+",
+    r"REV-[0-9]+",
+    r"Q-[0-9]+",
+    r"CON-[0-9]+",
+    r"ASM-[0-9]+",
+    r"WBS-[0-9]+(?:\.[0-9]+)*",
+    r"SEC-[0-9]+",
+    r"AUD-[0-9]+",
+    r"OPT-[0-9]+",
     r"REQ-[A-Z]+-[0-9]+",
     r"FR-[0-9]+",
     r"NFR-[0-9]+",
@@ -85,6 +95,8 @@ def _as_str_tuple(value: object, default: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _as_int(value: object, default: int, *, minimum: int = 1) -> int:
+    if isinstance(value, bool):
+        return default
     try:
         parsed = int(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):

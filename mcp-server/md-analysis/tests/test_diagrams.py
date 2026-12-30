@@ -140,6 +140,58 @@ class DiagramParserTests(unittest.TestCase):
         self.assertEqual(diag.diagram_type, "gantt")
         self.assertEqual(diag.to_output("source")["source"], src)
 
+    def test_mermaid_quoted_arrow_label_and_stadium_node(self) -> None:
+        src = (
+            "flowchart TD\n"
+            '    A["Step 1 --> Step 2"] --> B(["Done"])\n'
+            "    B --> C([Finish])\n"
+        )
+        diag = parse_diagram(
+            file_path="doc/flow.md",
+            file_hash="abc123def456",
+            section_id="sec-0007",
+            language="mermaid",
+            source=src,
+            start_line=1,
+            end_line=4,
+        )
+        self.assertEqual(diag.parse_status, "parsed")
+        self.assertEqual(diag.elements, ("Step 1 --> Step 2", "Done", "Finish"))
+        self.assertEqual(
+            diag.relations,
+            (
+                {"from": "Step 1 --> Step 2", "to": "Done"},
+                {"from": "Done", "to": "Finish"},
+            ),
+        )
+
+    def test_plantuml_class_single_arrow_and_multiplicity(self) -> None:
+        src = (
+            "@startuml\n"
+            "class User\n"
+            "class Session\n"
+            'User "1" -> "*" Session : owns\n'
+            "Admin -|> User\n"
+            "@enduml\n"
+        )
+        diag = parse_diagram(
+            file_path="doc/cls.md",
+            file_hash="abc123def456",
+            section_id="sec-0008",
+            language="plantuml",
+            source=src,
+            start_line=1,
+            end_line=6,
+        )
+        self.assertEqual(diag.parse_status, "parsed")
+        self.assertEqual(diag.diagram_type, "class")
+        self.assertEqual(len(diag.relations), 2)
+        self.assertEqual(diag.relations[0]["from"], "User")
+        self.assertEqual(diag.relations[0]["to"], "Session")
+        self.assertEqual(diag.relations[0]["label"], "owns")
+        self.assertEqual(diag.relations[1]["from"], "Admin")
+        self.assertEqual(diag.relations[1]["to"], "User")
+
 
 if __name__ == "__main__":
     unittest.main()

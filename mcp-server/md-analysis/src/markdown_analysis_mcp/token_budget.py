@@ -61,6 +61,8 @@ def clamp_budget(requested: int | None, default: int, hard_limit: int) -> int:
     """Clamp requested token budget to a safe range."""
     if requested is None:
         return min(default, hard_limit)
+    if isinstance(requested, bool):
+        raise ValueError("max_tokens must be an integer")
     return max(50, min(int(requested), hard_limit))
 
 

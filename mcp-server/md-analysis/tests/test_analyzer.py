@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from markdown_analysis_mcp.config import AppConfig, ProjectConfig, SearchConfig, TokensConfig
+from markdown_analysis_mcp.config import AppConfig, ProjectConfig, SearchConfig, TokensConfig, _as_int
 from markdown_analysis_mcp.server import MarkdownAnalysisService
 from markdown_analysis_mcp.token_budget import estimate_json_tokens
 
@@ -137,6 +137,81 @@ class AnalyzerTests(unittest.TestCase):
             res = svc.search_docs("REQ-ALPHA-001")
             self.assertEqual(res["status"], "ok")
             self.assertEqual(res["results"][0]["requirement_ids"], ["REQ-ALPHA-001"])
+
+    def test_zero_hit_analyze_does_not_dump_unrelated_diagrams(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "billing.md").write_text(
+                "# Billing\n```mermaid\nflowchart TD\n    A[Start] --> B[End]\n```\n",
+                encoding="utf-8",
+            )
+            svc = MarkdownAnalysisService(AppConfig(project=ProjectConfig(root=root)))
+            res = svc.analyze_docs("nonexistent_term_xyz", analysis=["related_sections", "diagrams"])
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["sections"], [])
+            self.assertEqual(res["diagrams"], [])
+            self.assertEqual(res["summary"]["diagrams_found"], 0)
+
+    def test_oversized_single_diagram_respects_analyze_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lines = ["# HugeFlow\n", "KeywordMatch\n", "```mermaid\nflowchart TD\n"]
+            for i in range(120):
+                lines.append(f"    N{i}[Long Node Label Description {i}] --> N{i+1}[Next {i+1}]\n")
+            lines.append("```\n")
+            (root / "huge.md").write_text("".join(lines), encoding="utf-8")
+            svc = MarkdownAnalysisService(AppConfig(project=ProjectConfig(root=root)))
+            res = svc.analyze_docs(
+                "KeywordMatch",
+                analysis=["diagrams"],
+                diagram_detail="source",
+                max_tokens=300,
+            )
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(len(res["diagrams"]), 1)
+            self.assertLessEqual(estimate_json_tokens(res), 360)
+
+    def test_invalid_max_tokens_returns_error_and_bool_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.md").write_text("# A\nbody\n", encoding="utf-8")
+            svc = MarkdownAnalysisService(AppConfig(project=ProjectConfig(root=root)))
+            sec_id = str(svc.search_docs("A")["results"][0]["section_id"])
+            for res in (
+                svc.search_docs("A", max_tokens="abc"),  # type: ignore[arg-type]
+                svc.search_docs("A", max_tokens=True),  # type: ignore[arg-type]
+                svc.get_section("a.md", sec_id, max_tokens="abc"),  # type: ignore[arg-type]
+                svc.analyze_docs("A", max_tokens="abc"),  # type: ignore[arg-type]
+            ):
+                self.assertEqual(res["status"], "error")
+                self.assertIn("max_tokens", str(res["error"]).lower())
+            self.assertEqual(_as_int(True, 8000, minimum=200), 8000)
+            self.assertEqual(_as_int(False, 8000, minimum=200), 8000)
+
+    def test_get_section_does_not_repeat_diagrams_on_subsequent_pages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paragraphs = "\n\n".join(f"Paragraph {i}: " + ("word " * 25) for i in range(12))
+            (root / "long.md").write_text(
+                "# Long\n```mermaid\nflowchart TD\n    A[Start] --> B[End]\n```\n\n" + paragraphs + "\n",
+                encoding="utf-8",
+            )
+            svc = MarkdownAnalysisService(AppConfig(project=ProjectConfig(root=root)))
+            sec_id = str(svc.search_docs("Long")["results"][0]["section_id"])
+            page1 = svc.get_section("long.md", sec_id, max_tokens=300, diagram_detail="structure")
+            self.assertEqual(page1["status"], "ok")
+            self.assertEqual(len(page1["diagrams"]), 1)
+            self.assertIsNotNone(page1["next_cursor"])
+
+            page2 = svc.get_section(
+                "long.md",
+                sec_id,
+                max_tokens=300,
+                diagram_detail="structure",
+                cursor=str(page1["next_cursor"]),
+            )
+            self.assertEqual(page2["status"], "ok")
+            self.assertEqual(page2["diagrams"], [])
 
 
 if __name__ == "__main__":
