@@ -60,6 +60,19 @@ Pick the lightest route that matches the change size and risk:
 | **M (Medium)** | Existing feature change without DB/auth/API/infra contract changes | `mk-spec` → [confirm] → `mk-implement` → `mk-review` → [approve] → delete spec |
 | **L (Large)** | New feature or DB/auth/API/infra (e.g., AWS) contract changes | `mk-spec` → [confirm] → `mk-design` *(emits `.chg/`)* → [confirm] → (`mk-qa`) → `mk-implement` *(checks off `.chg/`)* → (`mk-tester`) → `mk-review` → [approve] → delete spec & `.chg/` |
 
+### Initial setup (`mk-agents`)
+
+After [installing](#installation) rules and skills into your project, run `mk-agents` to create `AGENTS.md` (and verify `.gitignore` excludes `/.runner/` and `/.chg/`):
+
+- **New (greenfield) project:** Pass a 1–3 line project overview, planned tech stack, and any layout/convention rules in your prompt:
+
+  ```text
+  /mk-agents We are building a game engine with React and Three.js. Keep application code in app/ and helper tools in tools/. Please set up AGENTS.md.
+  ```
+
+  `mk-agents` confirms `## Language` and creates a starter `AGENTS.md` (marking user-specified stack/layout as **planned** and leaving uncreated commands as **TBD**, without scaffolding code or fabricating tooling). Once scaffolding and commands are established (manually or via `mk-spec` → `mk-design` → `mk-implement`), re-run `mk-agents` to record the confirmed stack, layout, and verified commands.
+- **Existing project:** Run `/mk-agents` directly so it inspects existing manifests, configs, CI, and layout to generate `AGENTS.md`. If `docs/design/` does not exist yet, follow up with **Bootstrap** below.
+
 ### Bug fixes
 
 - Clear, localized defect: Size **S** (`mk-implement` directly)
