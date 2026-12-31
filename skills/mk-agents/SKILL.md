@@ -28,6 +28,7 @@ Create or refine a concise `<project-root>/AGENTS.md` containing **only**:
    - Reuse any project overview, planned tech stack, and layout/convention rules already given in the user's request—do not re-ask for information already provided.
    - If the overview or planned stack is missing, ask concisely for a 1–3 line overview and planned stack (or mark as TBD); keep detailed requirements out of `AGENTS.md` (direct feature specs to `mk-spec`).
    - Record user-specified stack and layout/conventions as **planned**, and leave uncreated commands/tooling as **TBD** instead of guessing defaults.
+   - If the user did not specify a directory layout, propose recording purpose-based default directories as **planned** (`app/` for apps/REST APIs/services, `lib/` for libraries/packages/SDKs, `infra/` for IaC such as CDK/Terraform, `tools/` or `scripts/` for helper CLIs/utilities; `<dir>/<name>/` if multiple units) so generated artifacts stay out of the repository root (confirm before finalizing; for existing repos, document the observed layout instead).
 3. **Check `.gitignore`:** When using Git, confirm `.runner/` and `.chg/` are ignored. If either is missing, propose adding `/.runner/` and/or `/.chg/` (edit only after user confirmation; optionally note that adding `/.s66-agent-report.md` opts into local skill feedback logging).
 4. **Confirm language preferences:** If `## Language` is not yet defined in `AGENTS.md`, ask the user which language to use for:
    - **Conversation** (chat responses; default: match user's request language, fallback English)

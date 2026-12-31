@@ -20,6 +20,18 @@ Implement changes using the active design-change checklist (`.chg/YYYYMMDD-<slug
 - **Do not `git commit`, `git push`, or run destructive Git commands without explicit user authorization.**
 - Never delete `docs/spec/<slug>.md` or `.chg/YYYYMMDD-<slug>.md` yourself unless review is done and the user explicitly approves and asks you to delete it (or move `docs/spec/` to `docs/spec/archive/` if `AGENTS.md` explicitly forbids deletion). You may check off completed items (`- [x]`) and append changed file paths in the active `.chg/YYYYMMDD-<slug>.md`.
 
+## Target directory placement
+
+Resolve where new code and manifests belong in strict precedence order:
+1. Explicit path specified by the user.
+2. Layout defined in `AGENTS.md` or `docs/design/`.
+3. Existing repository layout for the same artifact type (follow established structure; never split or duplicate it).
+4. **Purpose-based defaults (greenfield or newly added artifact category):** Keep the repo root for repo-wide metadata (`AGENTS.md`, `README.md`, `.gitignore`, `docs/`, `.chg/`, `.runner/`, agent configs) and place generated code/manifests under a purpose-matched folder instead of directly at the root:
+   - `app/` — applications, REST APIs, web/mobile apps, services (`app/<name>/` if multiple)
+   - `lib/` — libraries, shared packages, SDKs (`lib/<name>/` if multiple)
+   - `infra/` — IaC definitions such as AWS CDK, Terraform/OpenTofu, Bicep, Pulumi, CloudFormation, K8s/Helm (`infra/<name>/` if multiple)
+   - `tools/` (or `scripts/`) — helper CLIs, dev utilities, standalone scripts
+
 ## Workflow
 
 1. **Gather scope:** Read the active `.chg/YYYYMMDD-<slug>.md` (if present) for the design changes to implement, `docs/spec/<slug>.md` (if present) for Scope / Out of Scope, the referenced `docs/design/<feature>.md` section for contracts & AC, any `docs/qa/<feature>.md` cases for the feature, and relevant code/tests. Keep edits strictly within scope.
@@ -28,5 +40,5 @@ Implement changes using the active design-change checklist (`.chg/YYYYMMDD-<slug
    - Implement the minimal clean change to pass (Green).
    - Refactor without changing behavior (Refactor).
    - Skip Red-first only when impractical (e.g., pure config/docs/styling or no harness) and state why.
-3. **Verify & update `.chg/`:** Run applicable build, typecheck, lint, unit, and integration checks (when `../_shared/scripts/run_checks.py` is available, prefer `python3 <path>/run_checks.py --root . -- <cmd>` to keep pass/fail output compact and save verbose failure logs under ignored `.runner/checks/`). Distinguish introduced failures from pre-existing ones. Never weaken assertions just to force a pass. For an active `.chg/YYYYMMDD-<slug>.md`, mark an item `- [x]` and note modified file paths (e.g., `— files: src/..., tests/...`) **only after** its implementation and applicable checks pass; leave unfinished or failing items unchecked (`- [ ]`).
+3. **Verify & update `.chg/`:** Run applicable build, typecheck, lint, unit, and integration checks (when `../_shared/scripts/run_checks.py` is available, prefer `python3 <path>/run_checks.py --root . -- <cmd>` to keep pass/fail output compact and save verbose failure logs under ignored `.runner/checks/`). Distinguish introduced failures from pre-existing ones. Never weaken assertions just to force a pass. For an active `.chg/YYYYMMDD-<slug>.md`, mark an item `- [x]` and note modified file paths (e.g., `— files: app/..., tests/...`) **only after** its implementation and applicable checks pass; leave unfinished or failing items unchecked (`- [ ]`).
 4. **Report:** Summarize changed files, `.chg/` checklist progress (`done / total`), corresponding `AC-*` / `QA-*`, commands actually executed (`passed` / `failed` / `not run`), remaining issues, and any `docs/design/` discrepancy noticed. Suggest `mk-tester` (if `docs/qa/` cases apply) and `mk-review`.

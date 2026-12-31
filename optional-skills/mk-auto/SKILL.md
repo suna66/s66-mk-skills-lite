@@ -11,7 +11,7 @@ Orchestrate a bounded, end-to-end local loop—framing, design, TDD implementati
 ## Boundaries & Approval Gate
 
 - **Language:** Follow `AGENTS.md` (`## Language`) or explicit user instructions; otherwise match the request language for chat (fallback: English) and default to English for generated docs (`AGENTS.md`, `docs/spec/`, `docs/design/`, `.chg/`).
-- **Mandatory one-shot pre-flight approval:** Before editing any file, inspect read-only and present one compact Pre-Flight Plan (route `S`/`M`/`L`, target scope, read-only Git status/branch check, planned `.gitignore`/`AGENTS.md` additions, delegated assumptions, and risks). Wait for explicit approval before editing.
+- **Mandatory one-shot pre-flight approval:** Before editing any file, inspect read-only and present one compact Pre-Flight Plan (route `S`/`M`/`L`, target scope and target directory, read-only Git status/branch check, planned `.gitignore`/`AGENTS.md` additions, delegated assumptions, and risks). Wait for explicit approval before editing.
 - **Zero Git mutations:** Allow only read-only Git checks (`git status`, `git branch --show-current`, `git diff`). Never run `git init`, `switch`/`checkout`, `add`, `commit`, `push`, `merge`, `rebase`, `reset`, or remote PR/Issue mutations.
 - **Hard stops (always pause and ask; never auto-approve):**
   1. Unresolved **`[High]`** requirement ambiguities (unclear goal, core I/O contract, or acceptance criteria).
@@ -34,7 +34,7 @@ Load sibling skill instructions (`../mk-*/SKILL.md` under the same skills root) 
 
 ## Workflow
 
-1. **Pre-flight (read-only):** Run `../_shared/scripts/repo_probe.py --root .` when available to capture Git state, stacks, commands, `.gitignore`, and `mk-devteam-lite` docs in one pass; inspect `AGENTS.md`, relevant `docs/design/`, and code. Classify route (`S`/`M`/`L`), derive `<slug>`, and check all hard stops.
+1. **Pre-flight (read-only):** Run `../_shared/scripts/repo_probe.py --root .` when available to capture Git state, stacks, commands, `.gitignore`, and `mk-devteam-lite` docs in one pass; inspect `AGENTS.md`, relevant `docs/design/`, and code. Classify route (`S`/`M`/`L`), derive `<slug>`, resolve the target directory by precedence (explicit user path → `AGENTS.md`/`docs/design/` → existing layout for that artifact type → purpose-based defaults: `app/` for apps/REST APIs/services, `lib/` for libraries/packages/SDKs, `infra/` for IaC such as CDK/Terraform, `tools/` or `scripts/` for helper utilities; `<dir>/<name>/` if multiple units—never place new apps, libraries, or IaC directly at the repo root), and check all hard stops.
 2. **One-shot approval:** If any hard stop fires, ask concise decision questions first; otherwise present the Pre-Flight Plan and wait for approval.
 3. **Execute & repair (max 2 loops):** Run the approved route sequentially—auto-approving only **reversible, low-risk** choices (internal layout, private names, sensible defaults) and logging every one under `Auto-Approved Decisions / Assumptions`. Prefer `../_shared/scripts/run_checks.py` for lint/build/test commands and `../_shared/scripts/pack_diff.py` for `mk-review`. Check off `.chg/` items only after verification passes; never weaken assertions or fabricate passes. On test failure or `Critical`/`High` review findings, repair via `mk-implement` and re-verify/re-review up to 2 times (stopping early on any new hard stop).
 4. **Final handoff:** Run read-only `git status`, secret hygiene, and `.chg/` checks, then report in the configured conversation language:

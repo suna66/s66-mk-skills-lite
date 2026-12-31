@@ -97,15 +97,21 @@ mk-reverse → [confirm] → mk-design (promote into docs/design/) → [approve]
 ├── AGENTS.md                 # Conventions, commands, and safety rules only (no specs or volatile paths)
 ├── .runner/                  # (gitignored) Raw logs and screenshots from mk-tester
 ├── .chg/                     # (gitignored) Ephemeral design-change checklists (YYYYMMDD-<slug>.md)
-└── docs/
-    ├── design/               # [SSOT] External spec, contracts, AC, and ## Decisions
-    │   ├── overview.md
-    │   └── <feature>.md
-    ├── spec/                 # [Ephemeral] Open request tickets (deleted on completion)
-    │   └── <slug>.md
-    └── qa/                   # [Optional] E2E / manual cases (1 row = 1 case)
-        └── <feature>.md
+├── docs/
+│   ├── design/               # [SSOT] External spec, contracts, AC, and ## Decisions
+│   │   ├── overview.md
+│   │   └── <feature>.md
+│   ├── spec/                 # [Ephemeral] Open request tickets (deleted on completion)
+│   │   └── <slug>.md
+│   └── qa/                   # [Optional] E2E / manual cases (1 row = 1 case)
+│       └── <feature>.md
+├── app/                      # [Default] Applications, REST APIs, services (app/<name>/ if multiple)
+├── lib/                      # [Default] Libraries, shared packages, SDKs (lib/<name>/ if multiple)
+├── infra/                    # [Default] IaC (AWS CDK, Terraform/OpenTofu, Bicep, etc.)
+└── tools/                    # [Default] Helper CLIs / utilities (or scripts/ for standalone scripts)
 ```
+
+For newly scaffolded projects or newly added artifact categories, skills place generated code and manifests into purpose-based folders (`app/`, `lib/`, `infra/`, `tools/`) instead of the repository root—unless overridden by explicit user paths, `AGENTS.md` / `docs/design/`, or an existing repository layout.
 
 Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `docs/qa/executions/`, `docs/review/`, `docs/issues/`, and heavy numbering schemes.
 
