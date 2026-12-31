@@ -41,6 +41,8 @@ def check_gitignore(root: Path) -> list[str]:
         for name in (".runner", ".chg"):
             if (root / name).exists():
                 findings.append(f"ERROR: {name}/ exists but .gitignore is missing.")
+        if (root / ".s66-agent-report.md").exists():
+            findings.append("ERROR: .s66-agent-report.md exists but .gitignore is missing.")
         if not findings:
             findings.append("WARN: .gitignore is missing (add `/.runner/` and `/.chg/` before running mk-tester or mk-design).")
         return findings
@@ -54,6 +56,8 @@ def check_gitignore(root: Path) -> list[str]:
         if not any(line in {name, f"{name}/"} for line in lines):
             level = "ERROR" if (root / name).exists() else "WARN"
             findings.append(f"{level}: .gitignore does not ignore `{name}/`.")
+    if (root / ".s66-agent-report.md").exists() and ".s66-agent-report.md" not in lines:
+        findings.append("ERROR: .s66-agent-report.md exists but .gitignore does not ignore `.s66-agent-report.md`.")
     return findings
 
 

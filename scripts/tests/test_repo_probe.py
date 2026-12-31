@@ -127,6 +127,7 @@ class RepoProbeTests(unittest.TestCase):
                 self.assertTrue((shared_dir / "repo_probe.py").is_file(), f"missing in {base}")
                 self.assertTrue((shared_dir / "run_checks.py").is_file(), f"missing in {base}")
                 self.assertTrue((shared_dir / "pack_diff.py").is_file(), f"missing in {base}")
+                self.assertTrue((shared_dir / "report_feedback.py").is_file(), f"missing in {base}")
                 self.assertTrue((shared_dir / "check_hygiene.py").is_file(), f"missing in {base}")
                 self.assertFalse((shared_dir / "tests").exists(), f"tests leaked into {base}")
 
@@ -176,6 +177,7 @@ class RepoProbeTests(unittest.TestCase):
                 self.assertTrue((shared_dir / "repo_probe.py").is_file())
                 self.assertTrue((shared_dir / "run_checks.py").is_file())
                 self.assertTrue((shared_dir / "pack_diff.py").is_file())
+                self.assertTrue((shared_dir / "report_feedback.py").is_file())
                 self.assertTrue((shared_dir / "check_hygiene.py").is_file())
                 self.assertTrue((out_installer / base / "mk-auto" / "SKILL.md").is_file())
                 self.assertFalse((shared_dir / "tests").exists())

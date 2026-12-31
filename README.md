@@ -211,6 +211,7 @@ Installed automatically into `<skills-root>/_shared/scripts/` alongside skills (
 - **`scripts/repo_probe.py`** (Python 3.11+, standard library only): Read-only single-pass probe that reports Git state, `.gitignore` coverage, top-level layout, detected languages/manifests/lockfiles/CI/IaC/mobile platforms, documented commands, and `mk-devteam-lite` doc/hygiene state in compact text or JSON—cutting initial LLM exploration tokens across `mk-agents`, `mk-reverse`, `mk-auto`, `mk-security`, `mk-optimize`, and `mk-docs`.
 - **`scripts/run_checks.py`** (Python 3.11+, standard library only): Token-efficient runner for lint/typecheck/build/test commands (`mk-implement`, `mk-auto`, `mk-fix`). Strips ANSI noise, redacts secret-like strings, prints compact summaries on pass, collapses vendor stack frames on failure, and saves full redacted logs under `.runner/checks/` only when `.runner/` is already gitignored.
 - **`scripts/pack_diff.py`** (Python 3.11+, standard library only): Read-only review context packer (`mk-review`, `mk-auto`). Bundles lockfile/generated-filtered Git diffs, untracked file previews, `.chg/` checklist-vs-diff alignment checks, linked `docs/spec/` and `docs/design/#section` excerpts, and redacted secret alerts in one pass.
+- **`scripts/report_feedback.py`** (Python 3.11+, standard library only): Opt-in local skill feedback logger. Add `/.s66-agent-report.md` to your project's `.gitignore` to opt in; when an agent encounters a genuine skill/script issue (`bug`, `gap`, `friction`, `trigger`), it silently logs an abstracted, secret-redacted entry (deduplicating repeated items with counts) even from read-only skills. Run with `--summarize` to aggregate logged feedback for future skill improvements.
 - **`scripts/check_hygiene.py`** (Python 3.11+, standard library only): Verifies:
   - `.runner/` and `.chg/` are ignored in `.gitignore`
   - Remaining `docs/spec/*.md` tickets and `.chg/YYYYMMDD-<slug>.md` checklists (with progress counts and existence of referenced `source_spec` / `target_design` / `target_qa` paths)
@@ -221,6 +222,7 @@ Installed automatically into `<skills-root>/_shared/scripts/` alongside skills (
 python3 /path/to/mk-devteam-lite/scripts/repo_probe.py --root .
 python3 /path/to/mk-devteam-lite/scripts/run_checks.py --root . -- pytest -q
 python3 /path/to/mk-devteam-lite/scripts/pack_diff.py --root .
+python3 /path/to/mk-devteam-lite/scripts/report_feedback.py --root . --summarize
 python3 /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 ```
 
@@ -235,7 +237,7 @@ python3 /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)
 - `tools/mcp-gen/`: MCP server bundle installer & config generator (`.github/mcp.json`, `.vscode/mcp.json`, `.agents/mcp_config.json`)
 - `tools/refactor-skill/`: Maintainer skill for refining Agent Skills
-- `scripts/`: Non-LLM shared helper scripts (`repo_probe.py`, `run_checks.py`, `pack_diff.py`, `check_hygiene.py`) automatically synced to `<skills-root>/_shared/scripts/` when installing skills
+- `scripts/`: Non-LLM shared helper scripts (`repo_probe.py`, `run_checks.py`, `pack_diff.py`, `report_feedback.py`, `check_hygiene.py`) automatically synced to `<skills-root>/_shared/scripts/` when installing skills
 - `docs/artifact-dictionary.md`: Single canonical artifact and boundary dictionary
 
 ## License
