@@ -266,6 +266,34 @@ def _plan_skills(
         elif not found:
             raise InstallerError(f"no skill bundles found under {src_dir}")
 
+    scripts_dir = repo_root / "scripts"
+    scripts_st = _check_not_link(scripts_dir)
+    if scripts_st is not None:
+        if not stat.S_ISDIR(scripts_st.st_mode):
+            raise InstallerError(f"expected scripts directory: {scripts_dir}")
+        for src_file in rule_gen.shared_script_files(scripts_dir):
+            content = src_file.read_bytes()
+            rel = src_file.relative_to(scripts_dir)
+            for target in targets:
+                dest_base = _skill_base(scope, target, project_root, home)
+                _check_not_link(dest_base)
+                dest = dest_base / "_shared" / "scripts" / rel
+                for parent in reversed(dest.relative_to(dest_base).parents):
+                    if parent == Path("."):
+                        continue
+                    p_st = _check_not_link(dest_base / parent)
+                    if p_st is not None and not stat.S_ISDIR(p_st.st_mode):
+                        raise InstallerError(
+                            f"expected a shared script destination directory: {dest_base / parent}"
+                        )
+                d_st = _check_not_link(dest)
+                if d_st is None:
+                    actions.append(("CREATE", dest, content))
+                elif not stat.S_ISREG(d_st.st_mode):
+                    raise InstallerError(f"expected a regular shared script file: {dest}")
+                elif dest.read_bytes() != content:
+                    actions.append(("UPDATE", dest, content))
+
     return actions
 
 

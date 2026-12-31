@@ -24,7 +24,7 @@ Reverse-engineer **current implementation** into concise, evidence-backed drafts
 
 ## Workflow
 
-1. **Scope:** Identify repo root, revision/working-tree state (if available; Git history is optional), existing docs (`AGENTS.md`, `README.md`, any existing `docs/design/`), size, and exclusions. Never modify Git state.
+1. **Scope:** Identify repo root, revision/working-tree state (if available; Git history is optional), existing docs (`AGENTS.md`, `README.md`, any existing `docs/design/`), size, and exclusions. When `../_shared/scripts/repo_probe.py` is available, run it read-only first (`python3 <path>/repo_probe.py --root .`) to gather stacks, manifests, CI, and existing doc state in one pass. Never modify Git state.
 2. **Inventory:** Enumerate entry points, languages, manifests, configs, tests, CI/CD, DB models, and external integrations. Exclude `.git`, dependencies, caches, binaries, build outputs, and logs by default.
 3. **Prioritize & analyze:** Trace key user flows, external API/DB contracts, auth/permission boundaries, state transitions, error handling, and external integrations. For large repos, work in feature-sized batches and report inspected vs uninspected areas honestly.
 4. **Classify & assign IDs:** Label each material claim `Observed`, `Documented`, `Inferred`, `Unknown`, or `Conflict`. Assign simple local IDs (`REV-01`, `Q-01`, `CON-01`) with verifiable source evidence. Read [references/evidence-model.md](references/evidence-model.md) before writing findings.

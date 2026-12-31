@@ -23,7 +23,7 @@ Create or refine a concise `<project-root>/AGENTS.md` containing **only**:
 
 ## Workflow
 
-1. **Inspect:** Read existing `AGENTS.md`, `README.md` (purpose/stack/commands only), manifests, test/lint/build configs, CI files, top-level layout, active agent rule files, and `.gitignore`. Skip `docs/spec/`, `docs/design/`, `docs/qa/`, `docs/reverse/`, `.chg/`, `.env`, secrets, and generated/vendor directories.
+1. **Inspect:** When `../_shared/scripts/repo_probe.py` is available, run it read-only first (`python3 <path>/repo_probe.py --root .`) to collect stacks, layout, manifests, documented commands, `.gitignore`, and Git state in one pass; then read existing `AGENTS.md`, `README.md` (purpose/stack/commands only), relevant manifests/CI files, active agent rule files, and `.gitignore` as needed. Skip `docs/spec/`, `docs/design/`, `docs/qa/`, `docs/reverse/`, `.chg/`, `.env`, secrets, and generated/vendor directories.
 2. **Handle greenfield / pre-scaffold setup *(when no manifests or app code exist yet)*:**
    - Reuse any project overview, planned tech stack, and layout/convention rules already given in the user's request—do not re-ask for information already provided.
    - If the overview or planned stack is missing, ask concisely for a 1–3 line overview and planned stack (or mark as TBD); keep detailed requirements out of `AGENTS.md` (direct feature specs to `mk-spec`).

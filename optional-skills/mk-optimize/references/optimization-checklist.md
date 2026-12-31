@@ -39,3 +39,12 @@ Use this checklist to identify redundant implementation, unnecessary complexity,
 - Choose metrics matching the claim: p50/p95 latency, request count, DB query count, CPU time, allocations/heap, render count, bundle bytes, or throughput.
 - Define comparable workloads and before/after conditions; require regression tests for externally observable behavior.
 - Label each finding `Confirmed static`, `Potential`, or `Needs measurement`. Static proof of redundant computation is not proof of user-visible speedup.
+
+## 8. Report Structure (`mk-optimize` Output Format)
+
+Localize headings to match the output language:
+
+1. **Executive Summary:** Target paths, depth mode, languages, inspected/excluded scope, finding counts by Priority and Evidence Level, top 3 opportunities, and major limitations.
+2. **Prioritized Findings (`OPT-001`, ...):** Ordered `High` → `Low`; each item includes: Title, Category, Priority, Evidence Level, Recommendation, **Observed Evidence** (`path:line` + symbol + verified path), **Why Reconsider**, **Suggested Change** (minimal approach, not an automatic patch), **Expected Benefit** (qualitative unless measured), **Trade-offs / Risks**, and **Verification** (regression tests + measurement method/metrics).
+3. **Recommendation Summary:** Group `Apply`, `Consider`, and `Skip` (include `Skip` only for considered patterns with clear rationale not to optimize).
+4. **Coverage & Limitations:** Inspected folders/batches, excluded/unreadable paths, unverified hypotheses, and performance questions requiring measurement.

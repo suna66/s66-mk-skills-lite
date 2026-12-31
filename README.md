@@ -4,7 +4,7 @@
 
 **Not just AI coding. A structured AI software development team.**
 
-`mk-devteam-lite` is a collection of **9 core/workflow Agent Skills (`skills/`), 7 optional skills (`optional-skills/`), and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, GitHub Issue formatting, client-facing deliverables, pre-project research, planning, deep security auditing, and spec-to-code completeness audits, each skill has a focused responsibility.
+`mk-devteam-lite` is a collection of **9 core/workflow Agent Skills (`skills/`), 8 optional skills (`optional-skills/`), and reusable coding rules** that bring the roles and workflows of a software development team into your AI coding agent. From defining requirements to design, implementation, testing, review, verification, bug investigation, reverse engineering, GitHub Issue formatting, client-facing deliverables, pre-project research, planning, deep security auditing, spec-to-code completeness audits, code optimization, and low-risk end-to-end local orchestration, each skill has a focused responsibility.
 
 Built with **MK Skills**, following the [Agent Skills specification](https://agentskills.io/). Designed for **GitHub Copilot**, **Antigravity**, and **Claude Code**. Skills define workflows; rules define coding conventions and constraints. You can adopt either independently.
 
@@ -36,12 +36,13 @@ The daily core loop is **`mk-spec` → `mk-design` → `mk-implement` → `mk-re
 | [`mk-fix`](skills/mk-fix/SKILL.md) | Optional | Investigate unclear bugs and propose a fix plan for approval | Chat output |
 | [`mk-reverse`](skills/mk-reverse/SKILL.md) | Optional / Bootstrap | Reverse-engineer undocumented code into `docs/reverse/` drafts to bootstrap `docs/design/` | `docs/reverse/` (temporary) |
 
-## Optional skills (`optional-skills/`, 7)
+## Optional skills (`optional-skills/`, 8)
 
 Adopt individually as needed without adding always-loaded `description` overhead to projects that do not need them. The PMO/Lead and Deep Audit skills are **standalone** (they work on any user-designated files/folders outside the `mk-devteam-lite` layout) and output to chat by default unless an output file is explicitly specified:
 
 | Skill | Category | Role | Main output |
 | --- | --- | --- | --- |
+| [`mk-auto`](optional-skills/mk-auto/SKILL.md) | Orchestration | End-to-end local loop (`mk-spec` → `mk-design` → `mk-implement` → `mk-review`) for tools and small-to-medium changes with one-shot pre-flight approval, hard stops, and zero Git mutations | Orchestrated artifacts + handoff report |
 | [`mk-issue`](optional-skills/mk-issue/SKILL.md) | Utility | Format source documents as GitHub Issue drafts (and optionally post via `gh` after approval) | Chat Markdown / GitHub Issue |
 | [`mk-docs`](optional-skills/mk-docs/SKILL.md) | Utility | Generate client-facing / handover deliverable documents (spec, design, ops, test report; single or split) | `docs/deliverables/` (or user path / chat) |
 | [`mk-research`](optional-skills/mk-research/SKILL.md) | PMO & Lead | Pre-project research: comparable benchmarks, legal/security/external lead times, assumptions & constraints | Chat output (or user-designated file) |
@@ -203,31 +204,38 @@ New-Item -ItemType Directory -Force -Path '.github\skills' | Out-Null
 Copy-Item -Recurse -LiteralPath (Get-ChildItem 'C:\path\to\mk-devteam-lite\skills' -Directory).FullName -Destination '.github\skills'
 ```
 
-## Hygiene check (non-LLM)
+## Shared helper scripts (non-LLM)
 
-Run `scripts/check_hygiene.py` (Python 3.11+, standard library only) to verify:
+Installed automatically into `<skills-root>/_shared/scripts/` alongside skills (e.g., `.agents/skills/_shared/scripts/`, `.github/skills/_shared/scripts/`, `.claude/skills/_shared/scripts/`):
 
-- `.runner/` and `.chg/` are ignored in `.gitignore`
-- Remaining `docs/spec/*.md` tickets and `.chg/YYYYMMDD-<slug>.md` checklists (with progress counts and existence of referenced `source_spec` / `target_design` / `target_qa` paths)
-- Existence of `source_design` paths referenced in `docs/qa/*.md`
-- Disallowed directories (`docs/adr/`, `docs/changes/`, `docs/review/`, `docs/issues/`, `docs/qa/executions/`) are not accumulating files
+- **`scripts/repo_probe.py`** (Python 3.11+, standard library only): Read-only single-pass probe that reports Git state, `.gitignore` coverage, top-level layout, detected languages/manifests/lockfiles/CI/IaC/mobile platforms, documented commands, and `mk-devteam-lite` doc/hygiene state in compact text or JSON—cutting initial LLM exploration tokens across `mk-agents`, `mk-reverse`, `mk-auto`, `mk-security`, `mk-optimize`, and `mk-docs`.
+- **`scripts/run_checks.py`** (Python 3.11+, standard library only): Token-efficient runner for lint/typecheck/build/test commands (`mk-implement`, `mk-auto`, `mk-fix`). Strips ANSI noise, redacts secret-like strings, prints compact summaries on pass, collapses vendor stack frames on failure, and saves full redacted logs under `.runner/checks/` only when `.runner/` is already gitignored.
+- **`scripts/pack_diff.py`** (Python 3.11+, standard library only): Read-only review context packer (`mk-review`, `mk-auto`). Bundles lockfile/generated-filtered Git diffs, untracked file previews, `.chg/` checklist-vs-diff alignment checks, linked `docs/spec/` and `docs/design/#section` excerpts, and redacted secret alerts in one pass.
+- **`scripts/check_hygiene.py`** (Python 3.11+, standard library only): Verifies:
+  - `.runner/` and `.chg/` are ignored in `.gitignore`
+  - Remaining `docs/spec/*.md` tickets and `.chg/YYYYMMDD-<slug>.md` checklists (with progress counts and existence of referenced `source_spec` / `target_design` / `target_qa` paths)
+  - Existence of `source_design` paths referenced in `docs/qa/*.md`
+  - Disallowed directories (`docs/adr/`, `docs/changes/`, `docs/review/`, `docs/issues/`, `docs/qa/executions/`) are not accumulating files
 
 ```sh
-python /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
+python3 /path/to/mk-devteam-lite/scripts/repo_probe.py --root .
+python3 /path/to/mk-devteam-lite/scripts/run_checks.py --root . -- pytest -q
+python3 /path/to/mk-devteam-lite/scripts/pack_diff.py --root .
+python3 /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 ```
 
 ## Repository contents
 
 - `install.sh`, `install.ps1`, `install.bat`: Root launcher scripts for `tools/installer/install.py` (macOS/Linux, Windows PowerShell, Windows cmd)
 - `skills/`: The 9 core/workflow installable skills
-- `optional-skills/`: Optional utility, PMO/Lead, and deep audit skills (`mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
+- `optional-skills/`: Optional orchestration, utility, PMO/Lead, and deep audit skills (`mk-auto`, `mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
 - `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`)
 - `tools/installer/`: Interactive cross-platform installer/updater (`Project` / `Global`, `Copilot` / `Antigravity` / `Claude Code`, `Rules` / `Skills` / `MCP`)
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)
 - `tools/mcp-gen/`: MCP server bundle installer & config generator (`.github/mcp.json`, `.vscode/mcp.json`, `.agents/mcp_config.json`)
 - `tools/refactor-skill/`: Maintainer skill for refining Agent Skills
-- `scripts/check_hygiene.py`: Non-LLM hygiene checker for target projects
+- `scripts/`: Non-LLM shared helper scripts (`repo_probe.py`, `run_checks.py`, `pack_diff.py`, `check_hygiene.py`) automatically synced to `<skills-root>/_shared/scripts/` when installing skills
 - `docs/artifact-dictionary.md`: Single canonical artifact and boundary dictionary
 
 ## License

@@ -1,6 +1,6 @@
 # mk-devteam-lite Artifact Dictionary
 
-Canonical reference of paths, ownership, lifecycle, and guardrails across all `mk-devteam-lite` skills (9 workflow skills under `skills/` and 6 optional skills under `optional-skills/`). Project `AGENTS.md` and explicit user instructions override defaults below.
+Canonical reference of paths, ownership, lifecycle, and guardrails across all `mk-devteam-lite` skills (9 workflow skills under `skills/` and 8 optional skills under `optional-skills/`). Project `AGENTS.md` and explicit user instructions override defaults below.
 
 ## Global Rules
 
@@ -32,6 +32,7 @@ Canonical reference of paths, ownership, lifecycle, and guardrails across all `m
 | `mk-security` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral deep security audit report (works outside `mk-devteam-lite` layout) | `SEC-01` | Strictly read-only toward code, IaC, lockfiles, and Git state; static analysis by default (no live cloud calls or active exploits without separate approval). Write only to an explicitly user-designated output path. |
 | `mk-audit` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral spec-to-code & check-logic audit report (works outside `mk-devteam-lite` layout) | `AUD-01` | Strictly read-only toward code, tests, specs, design docs, and Git state. Write only to an explicitly user-designated output path (confirm before overwriting). |
 | `mk-optimize` *(optional-skills, standalone)* | Chat output (or user-designated file only) | Ephemeral code simplification & performance/resource optimization report (works outside `mk-devteam-lite` layout) | `OPT-001` | Strictly read-only toward code, tests, configs, dependencies, docs, and Git state; no runtime execution without separate approval. Write only to an explicitly user-designated output path (confirm before overwriting). |
+| `mk-auto` *(optional-skills, orchestration)* | Orchestrated outputs (`AGENTS.md`, `docs/spec/`, `docs/design/`, `.chg/`, source, tests) + chat handoff report | End-to-end local loop for tools and small-to-medium changes; leaves `docs/spec/` and `.chg/` intact for human acceptance/cleanup | Delegates to phase IDs (`AC-*`, `QA-*`) | Requires one pre-flight approval before edits; delegates only low-risk intermediate approvals with hard stops for `[High]` ambiguity, high-risk domains, dependency installs, and retry cap (max 2). Strictly zero Git mutations (read-only Git checks + suggested commands only). |
 
 ## Standard Workflows
 
@@ -40,3 +41,4 @@ Canonical reference of paths, ownership, lifecycle, and guardrails across all `m
 - **L (Large — new feature / DB, auth, API, or infra contract change):** `mk-spec` → [human confirm] → `mk-design` *(emits `.chg/YYYYMMDD-<slug>.md`)* → [human confirm] → (`mk-qa`) → `mk-implement` *(checks off `.chg/`)* → (`mk-tester`) → `mk-review` → [human approve] → delete `docs/spec/<slug>.md` and `.chg/YYYYMMDD-<slug>.md`
 - **Bug (unclear / hard to reproduce):** `mk-fix` → [human approve] → `mk-implement` → (`mk-tester`) → `mk-review`
 - **Bootstrap (no `docs/design/` yet):** `mk-reverse` → [human confirm] → `mk-design` (promote into `docs/design/`) → [human approve] → delete `docs/reverse/`
+- **Auto (optional — low-risk tools / small-to-medium changes):** `mk-auto` → [one-shot pre-flight confirm] → orchestrated `S`/`M`/`L` pipeline (zero Git mutations, max 2 repair loops) → [human review, Git branch/commit, & cleanup]

@@ -10,14 +10,14 @@ __pycache__/
 .claude/
 .mcp/
 .vscode/mcp.json
-
+.mcp.json
 
 # Local mk-tester / mk-design ephemeral artifacts
 /.runner/
 /.chg/
 
 # Editor / OS
-.DS_Store
+.DS_StoreS
 Thumbs.db
 
 .serena/

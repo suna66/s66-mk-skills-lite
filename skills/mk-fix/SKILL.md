@@ -22,7 +22,7 @@ Localized defects with an obvious root cause and no spec/design impact should go
 
 1. **Characterize:** Capture symptoms, expected vs actual behavior, frequency, environment, repro steps, and any `mk-tester` evidence (`.runner/<run-id>/` when present).
 2. **Check intent:** Read relevant `docs/design/<feature>.md` (and `AGENTS.md`). If current behavior matches the contract, classify as `Not a bug` (propose `mk-spec` only if a spec change is desired).
-3. **Investigate safely:** Track competing hypotheses, run safe local read-only checks or minimal repro steps, and classify cause confidence as `Confirmed`, `Probable`, `Unconfirmed`, or `Not a bug`.
+3. **Investigate safely:** Track competing hypotheses, run safe local read-only checks or minimal repro steps (when `../_shared/scripts/run_checks.py` is available, prefer it to keep noisy failure/test output compact), and classify cause confidence as `Confirmed`, `Probable`, `Unconfirmed`, or `Not a bug`.
 4. **Plan & route (output in chat):** Present:
    - Cause summary & evidence (`path:line`, repro output)
    - Minimal fix plan, affected files, and regression/compatibility risks
