@@ -115,6 +115,18 @@ For newly scaffolded projects or newly added artifact categories, skills place g
 
 Intentionally omitted: `docs/INDEX.md`, `docs/changes/CHG-*.md`, `docs/adr/`, `docs/qa/executions/`, `docs/review/`, `docs/issues/`, and heavy numbering schemes.
 
+## Prerequisites
+
+Runtime requirements depend on which components you use:
+
+| Component / Usage | Required runtime | Notes |
+| --- | --- | --- |
+| **Skills & rules (manual copy only)** | None | Only a supported AI coding agent (**GitHub Copilot**, **Antigravity**, or **Claude Code**). |
+| **Installer & generator tools** (`install.sh` / `.ps1` / `.bat`, `tools/installer`, `tools/rule-gen`, `tools/mcp-gen`) | [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (Python 3.11+) | Zero third-party dependencies. `uv` can automatically manage Python 3.11+ if not already installed. |
+| **Bundled local MCP servers** (`mcp-server/md-analysis`, `web-search`, `google-search`) | [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (Python 3.11+) | Launched via `"command": "uv"` in generated MCP configs; dependencies (`pyproject.toml` / PEP 723) are fetched on first run (network access required initially). `google-search` also requires Gemini / Vertex AI credentials—see [`mcp-server/google-search/README.md`](mcp-server/google-search/README.md). |
+| **Shared helper scripts** (`scripts/*.py` → `_shared/scripts/`) | **Python 3.11+** (`python3` on `PATH`) | Standard library only (no `uv` required to run). Invoked directly as `python3 ...` by skills when present. |
+| **Optional external tools** | `git`, `gh`, `Node.js` (`npx`) / `uvx` | `git`: optional (`.chg/` works without Git), used by `mk-review` / `pack_diff.py` for diffs. `gh`: only for `mk-issue` remote create/update or GitHub Issue references. `npx` / `uvx`: only if adding the optional external MCP servers listed in [`tools/mcp-gen/README.md`](tools/mcp-gen/README.md). |
+
 ## Installation
 
 ### Interactive installer / updater (recommended)
@@ -179,7 +191,7 @@ Pass `--with-claude` to also generate `.claude/rules/` (and copy selected skills
 
 ### Install local MCP servers
 
-Use `tools/mcp-gen` (Python 3.11+, `uv`) to copy local MCP server bundles from `mcp-server/` (`md-analysis`, `web-search`) into `<output>/.mcp/` and generate/update MCP configs for GitHub Copilot CLI (`.github/mcp.json`), VS Code (`.vscode/mcp.json`), and Antigravity CLI (`.agents/mcp_config.json`):
+Use `tools/mcp-gen` (Python 3.11+, `uv`) to copy local MCP server bundles from `mcp-server/` (`md-analysis`, `web-search`, `google-search`) into `<output>/.mcp/` and generate/update MCP configs for GitHub Copilot CLI (`.github/mcp.json`), VS Code (`.vscode/mcp.json`), and Antigravity CLI (`.agents/mcp_config.json`):
 
 ```sh
 uv run --project tools/mcp-gen tools/mcp-gen/generate-mcp.py -o "../my-project" --dry-run
@@ -238,7 +250,7 @@ python3 /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 - `skills/`: The 9 core/workflow installable skills
 - `optional-skills/`: Optional orchestration, utility, PMO/Lead, and deep audit skills (`mk-auto`, `mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
-- `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`)
+- `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`, `google-search`)
 - `tools/installer/`: Interactive cross-platform installer/updater (`Project` / `Global`, `Copilot` / `Antigravity` / `Claude Code`, `Rules` / `Skills` / `MCP`)
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)
 - `tools/mcp-gen/`: MCP server bundle installer & config generator (`.github/mcp.json`, `.vscode/mcp.json`, `.agents/mcp_config.json`)
