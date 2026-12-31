@@ -16,18 +16,28 @@ from pathlib import Path
 EXCLUDED_DIRS = frozenset({
     "__pycache__",
     ".venv",
+    "venv",
     ".pytest_cache",
     ".ruff_cache",
     ".mypy_cache",
+    ".tox",
+    ".cache",
+    "build",
+    "dist",
+    "htmlcov",
     "tests",
     "evaluation",
 })
-EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo"})
+EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo", ".pyd"})
 EXCLUDED_FILE_PATTERNS = (
     "test_*.py",
     "*_test.py",
     ".DS_Store",
     "Thumbs.db",
+    ".coverage",
+    ".coverage.*",
+    ".env",
+    ".env.*",
     "md-analysis.md",
 )
 COPILOT_CLI_CONFIG_PATH = Path(".github/mcp.json")

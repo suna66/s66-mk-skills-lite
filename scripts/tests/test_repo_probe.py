@@ -103,6 +103,54 @@ class RepoProbeTests(unittest.TestCase):
             self.assertEqual(report["target"], "backend")
             self.assertEqual(report["scan"]["languages"], {"Python": 1})
 
+    def test_rule_gen_bundle_exclusions_filter_generated_and_env_files(self) -> None:
+        rule_gen = _load_module("rule_gen_exclusions", RULE_GEN_PATH)
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "sample-skill"
+            bundle.mkdir()
+            (bundle / "SKILL.md").write_text("# skill\n", encoding="utf-8")
+            for dirname in (
+                "__pycache__",
+                ".venv",
+                "venv",
+                ".pytest_cache",
+                ".ruff_cache",
+                ".mypy_cache",
+                ".tox",
+                ".cache",
+                "build",
+                "dist",
+                "htmlcov",
+                "pkg.egg-info",
+            ):
+                d = bundle / dirname
+                d.mkdir()
+                (d / "noise.txt").write_text("skip", encoding="utf-8")
+            for fname in (
+                "a.pyc",
+                "a.pyo",
+                "a.pyd",
+                ".DS_Store",
+                "Thumbs.db",
+                ".coverage",
+                ".coverage.1",
+                ".env",
+                ".env.local",
+            ):
+                (bundle / fname).write_text("skip", encoding="utf-8")
+
+            self.assertEqual(
+                [p.relative_to(bundle).as_posix() for p in rule_gen.skill_files(bundle)],
+                ["SKILL.md"],
+            )
+            (bundle / "tests").mkdir()
+            (bundle / "tests" / "test_x.py").write_text("skip", encoding="utf-8")
+            (bundle / "test_root.py").write_text("skip", encoding="utf-8")
+            self.assertEqual(
+                [p.relative_to(bundle).as_posix() for p in rule_gen.shared_script_files(bundle)],
+                ["SKILL.md"],
+            )
+
     def test_rule_gen_and_installer_sync_shared_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out_rule_gen = Path(tmp) / "via-rule-gen"

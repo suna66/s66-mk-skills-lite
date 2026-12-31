@@ -15,6 +15,21 @@ FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 VALID_KEY = re.compile(r"^[a-z][a-z0-9_-]*$")
 SKILL_TARGETS = (Path('.github/skills'), Path('.agents/skills'))
 SHARED_SCRIPTS_REL = Path('_shared/scripts')
+EXCLUDED_BUNDLE_DIRS = frozenset({
+    '__pycache__',
+    '.venv',
+    'venv',
+    '.pytest_cache',
+    '.ruff_cache',
+    '.mypy_cache',
+    '.tox',
+    '.cache',
+    'build',
+    'dist',
+    'htmlcov',
+})
+EXCLUDED_BUNDLE_SUFFIXES = frozenset({'.pyc', '.pyo', '.pyd'})
+EXCLUDED_BUNDLE_FILES = frozenset({'.DS_Store', 'Thumbs.db', '.coverage', '.env'})
 
 class RuleError(Exception):
     pass
@@ -175,9 +190,20 @@ def path_status(path: Path) -> os.stat_result | None:
     return status
 
 
+def _is_excluded_bundle_entry(path: Path) -> bool:
+    name = path.name
+    if name in EXCLUDED_BUNDLE_DIRS or name.endswith('.egg-info'):
+        return True
+    if path.suffix in EXCLUDED_BUNDLE_SUFFIXES:
+        return True
+    if name in EXCLUDED_BUNDLE_FILES or name.startswith(('.env.', '.coverage.')):
+        return True
+    return False
+
+
 def skill_files(directory: Path) -> Iterator[Path]:
     for path in sorted(directory.iterdir()):
-        if path.name == '__pycache__' or path.suffix in {'.pyc', '.pyo'}:
+        if _is_excluded_bundle_entry(path):
             continue
         status = path_status(path)
         if status is None:
@@ -192,7 +218,7 @@ def skill_files(directory: Path) -> Iterator[Path]:
 
 def shared_script_files(directory: Path) -> Iterator[Path]:
     for path in sorted(directory.iterdir()):
-        if path.name in {'__pycache__', 'tests'} or path.suffix in {'.pyc', '.pyo'}:
+        if _is_excluded_bundle_entry(path) or path.name == 'tests':
             continue
         if path.name.startswith('test_') or path.name.endswith('_test.py'):
             continue

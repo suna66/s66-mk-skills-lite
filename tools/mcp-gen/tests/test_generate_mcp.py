@@ -117,6 +117,44 @@ class GenerateMcpTests(unittest.TestCase):
                 copilot["mcpServers"]["md-analysis"]["args"],
             )
 
+    def test_bundle_files_excludes_generated_cache_and_env_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "sample-mcp"
+            bundle.mkdir()
+            (bundle / "server.py").write_text("print('ok')\n", encoding="utf-8")
+            for dirname in (
+                "__pycache__",
+                ".venv",
+                "venv",
+                ".pytest_cache",
+                ".ruff_cache",
+                ".mypy_cache",
+                ".tox",
+                ".cache",
+                "build",
+                "dist",
+                "htmlcov",
+                "pkg.egg-info",
+            ):
+                d = bundle / dirname
+                d.mkdir()
+                (d / "noise.txt").write_text("skip", encoding="utf-8")
+            for fname in (
+                "mod.pyc",
+                "mod.pyo",
+                "mod.pyd",
+                ".DS_Store",
+                "Thumbs.db",
+                ".coverage",
+                ".coverage.1",
+                ".env",
+                ".env.local",
+            ):
+                (bundle / fname).write_text("skip", encoding="utf-8")
+
+            found = [p.relative_to(bundle).as_posix() for p in MOD.bundle_files(bundle)]
+            self.assertEqual(found, ["server.py"])
+
     def test_dry_run_and_check_do_not_write(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "fresh"
