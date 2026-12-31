@@ -62,33 +62,29 @@ When `uv` launches `.mcp/md-analysis/`, it creates `.mcp/md-analysis/.venv/` and
 
 ```json
 {
-  "mcpServers": {
-    "md-analysis": {
-      "type": "stdio",
-      "command": "uv",
-      "args": [
-        "run",
-        "--project",
-        ".mcp/md-analysis",
-        "markdown-analysis-mcp",
-        "--root",
-        ".",
-        "--config",
-        ".mcp/md-analysis/config.yaml"
-      ],
-      "tools": ["*"]
-    },
-    "web-search": {
-      "type": "stdio",
-      "command": "uv",
-      "args": [
-        "run",
-        "--script",
-        ".mcp/web-search/web_search_mcp.py"
-      ],
-      "tools": ["*"]
+    "mcpServers": {
+        "md-analysis": {
+            "type": "stdio",
+            "command": "uv",
+            "args": [
+                "run",
+                "--project",
+                ".mcp/md-analysis",
+                "markdown-analysis-mcp",
+                "--root",
+                ".",
+                "--config",
+                ".mcp/md-analysis/config.yaml"
+            ],
+            "tools": ["*"]
+        },
+        "web-search": {
+            "type": "stdio",
+            "command": "uv",
+            "args": ["run", "--script", ".mcp/web-search/web_search_mcp.py"],
+            "tools": ["*"]
+        }
     }
-  }
 }
 ```
 
@@ -96,31 +92,27 @@ When `uv` launches `.mcp/md-analysis/`, it creates `.mcp/md-analysis/.venv/` and
 
 ```json
 {
-  "servers": {
-    "md-analysis": {
-      "type": "stdio",
-      "command": "uv",
-      "args": [
-        "run",
-        "--project",
-        ".mcp/md-analysis",
-        "markdown-analysis-mcp",
-        "--root",
-        ".",
-        "--config",
-        ".mcp/md-analysis/config.yaml"
-      ]
-    },
-    "web-search": {
-      "type": "stdio",
-      "command": "uv",
-      "args": [
-        "run",
-        "--script",
-        ".mcp/web-search/web_search_mcp.py"
-      ]
+    "servers": {
+        "md-analysis": {
+            "type": "stdio",
+            "command": "uv",
+            "args": [
+                "run",
+                "--project",
+                ".mcp/md-analysis",
+                "markdown-analysis-mcp",
+                "--root",
+                ".",
+                "--config",
+                ".mcp/md-analysis/config.yaml"
+            ]
+        },
+        "web-search": {
+            "type": "stdio",
+            "command": "uv",
+            "args": ["run", "--script", ".mcp/web-search/web_search_mcp.py"]
+        }
     }
-  }
 }
 ```
 
@@ -128,29 +120,25 @@ When `uv` launches `.mcp/md-analysis/`, it creates `.mcp/md-analysis/.venv/` and
 
 ```json
 {
-  "mcpServers": {
-    "md-analysis": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--project",
-        ".mcp/md-analysis",
-        "markdown-analysis-mcp",
-        "--root",
-        ".",
-        "--config",
-        ".mcp/md-analysis/config.yaml"
-      ]
-    },
-    "web-search": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--script",
-        ".mcp/web-search/web_search_mcp.py"
-      ]
+    "mcpServers": {
+        "md-analysis": {
+            "command": "uv",
+            "args": [
+                "run",
+                "--project",
+                ".mcp/md-analysis",
+                "markdown-analysis-mcp",
+                "--root",
+                ".",
+                "--config",
+                ".mcp/md-analysis/config.yaml"
+            ]
+        },
+        "web-search": {
+            "command": "uv",
+            "args": ["run", "--script", ".mcp/web-search/web_search_mcp.py"]
+        }
     }
-  }
 }
 ```
 
@@ -182,6 +170,7 @@ The following optional external MCP servers complement the `md-analysis` and `we
 | playwright      | Automate browser interactions and UI/E2E tests              |
 | context7        | Retrieve library documentation                              |
 | chrome-devtools | Debug browsers and analyze network activity and performance |
+| markitdown      | Convert various file formats—such as PDF, Word, Excel.      |
 
 #### Google Antigravity CLI (`.agents/mcp_config.json`) & Copilot CLI (`.github/mcp.json`)
 
@@ -189,54 +178,58 @@ This example contains **only the six optional servers**. Merge the entries under
 
 ```json
 {
-  "mcpServers": {
-    "drawio": {
-      "command": "npx",
-      "args": ["-y", "@drawio/mcp"],
-      "env": {}
-    },
-    "serena": {
-      "command": "uvx",
-      "args": [
-        "--from",
-        "serena-agent",
-        "serena",
-        "start-mcp-server",
-        "--context",
-        "ide",
-        "--enable-web-dashboard=false",
-        "--agent-interface",
-        "REPL",
-        "--project",
-        "."
-      ],
-      "env": {}
-    },
-    "vitest": {
-      "command": "npx",
-      "args": ["-y", "@djankies/vitest-mcp"]
-    },
-    "playwright": {
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"],
-      "env": {}
-    },
-    "context7": {
-      "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp@latest"],
-      "env": {}
-    },
-    "chrome-devtools": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "chrome-devtools-mcp@latest",
-        "--no-usage-statistics",
-        "--no-performance-crux"
-      ],
-      "env": {}
+    "mcpServers": {
+        "drawio": {
+            "command": "npx",
+            "args": ["-y", "@drawio/mcp"],
+            "env": {}
+        },
+        "serena": {
+            "command": "uvx",
+            "args": [
+                "--from",
+                "serena-agent",
+                "serena",
+                "start-mcp-server",
+                "--context",
+                "ide",
+                "--enable-web-dashboard=false",
+                "--agent-interface",
+                "REPL",
+                "--project",
+                "."
+            ],
+            "env": {}
+        },
+        "vitest": {
+            "command": "npx",
+            "args": ["-y", "@djankies/vitest-mcp"]
+        },
+        "playwright": {
+            "command": "npx",
+            "args": ["-y", "@playwright/mcp@latest"],
+            "env": {}
+        },
+        "context7": {
+            "command": "npx",
+            "args": ["-y", "@upstash/context7-mcp@latest"],
+            "env": {}
+        },
+        "chrome-devtools": {
+            "command": "npx",
+            "args": [
+                "-y",
+                "chrome-devtools-mcp@latest",
+                "--no-usage-statistics",
+                "--no-performance-crux"
+            ],
+            "env": {}
+        },
+        "markitdown": {
+            "command": "uvx",
+            "args": ["markitdown-mcp"]
+        }
     }
-  }
 }
 ```
 
@@ -246,13 +239,13 @@ VS Code uses the top-level `servers` key and requires `"type": "stdio"` for each
 
 ```json
 {
-  "servers": {
-    "vitest": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@djankies/vitest-mcp"]
+    "servers": {
+        "vitest": {
+            "type": "stdio",
+            "command": "npx",
+            "args": ["-y", "@djankies/vitest-mcp"]
+        }
     }
-  }
 }
 ```
 
