@@ -9,9 +9,11 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import shutil
 import stat
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -31,6 +33,10 @@ COMPONENT_LABELS = {
 
 
 class InstallerError(Exception):
+    pass
+
+
+class InstallerCancelled(Exception):
     pass
 
 
@@ -313,7 +319,9 @@ def _plan_mcp(
         raise InstallerError(f"no MCP server bundles found under {source_dir}")
     available_map = {b.name: b for b in available}
 
-    if selected_mcps:
+    if selected_mcps is not None:
+        if not selected_mcps:
+            return []
         for name in selected_mcps:
             if name not in available_map:
                 raise InstallerError(f"MCP server not found under {source_dir}: {name}")
@@ -457,6 +465,188 @@ def _parse_csv_choices(raw_list: list[str] | None, allowed: tuple[str, ...], fla
     return result
 
 
+def _read_checkbox_key() -> str:
+    """Read a single logical navigation/toggle key from the terminal."""
+    if os.name == "nt":
+        import msvcrt
+
+        ch = msvcrt.getwch()
+        if ch in {"\x00", "\xe0"}:
+            ext = msvcrt.getwch()
+            if ext == "H":
+                return "UP"
+            if ext == "P":
+                return "DOWN"
+            return "OTHER"
+        if ch in {"\r", "\n"}:
+            return "ENTER"
+        if ch == " ":
+            return "SPACE"
+        if ch in {"a", "A"}:
+            return "TOGGLE_ALL"
+        if ch in {"k", "K"}:
+            return "UP"
+        if ch in {"j", "J"}:
+            return "DOWN"
+        if ch == "\x1b":
+            return "CANCEL"
+        if ch == "\x03":
+            raise KeyboardInterrupt
+        return "OTHER"
+
+    import select
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        ch = os.read(fd, 1).decode("utf-8", errors="ignore")
+        if ch == "\x1b":
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if ready:
+                seq = os.read(fd, 2).decode("utf-8", errors="ignore")
+                if seq == "[A":
+                    return "UP"
+                if seq == "[B":
+                    return "DOWN"
+                return "OTHER"
+            return "CANCEL"
+        if ch in {"\r", "\n"}:
+            return "ENTER"
+        if ch == " ":
+            return "SPACE"
+        if ch in {"a", "A"}:
+            return "TOGGLE_ALL"
+        if ch in {"k", "K"}:
+            return "UP"
+        if ch in {"j", "J"}:
+            return "DOWN"
+        if ch == "\x03":
+            raise KeyboardInterrupt
+        return "OTHER"
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+
+
+def _enable_windows_ansi() -> bool:
+    if os.name != "nt":
+        return True
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.GetStdHandle(-11)  # STD_OUTPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            return False
+        enable_vt = 0x0004
+        if not (mode.value & enable_vt):
+            if not kernel32.SetConsoleMode(handle, mode.value | enable_vt):
+                return False
+        return True
+    except (AttributeError, OSError):
+        return False
+
+
+def _apply_checkbox_key(
+    key: str,
+    cursor: int,
+    selected: set[int],
+    count: int,
+) -> tuple[int, set[int], bool]:
+    """Pure state transition for checkbox navigation/selection."""
+    if count <= 0:
+        return 0, set(), True
+    if key == "UP":
+        return (cursor - 1) % count, selected, False
+    if key == "DOWN":
+        return (cursor + 1) % count, selected, False
+    if key == "SPACE":
+        updated = set(selected)
+        if cursor in updated:
+            updated.remove(cursor)
+        else:
+            updated.add(cursor)
+        return cursor, updated, False
+    if key == "TOGGLE_ALL":
+        if len(selected) == count:
+            return cursor, set(), False
+        return cursor, set(range(count)), False
+    if key == "ENTER":
+        return cursor, selected, True
+    return cursor, selected, False
+
+
+def _truncate_line(text: str, max_cols: int) -> str:
+    if max_cols <= 4 or len(text) <= max_cols:
+        return text
+    return text[: max_cols - 1] + "…"
+
+
+def _prompt_checkbox(
+    title: str,
+    options: list[tuple[str, str]],
+    *,
+    default_selected: bool = False,
+    allow_empty: bool = True,
+    empty_label: str = "none",
+    key_reader: Callable[[], str] | None = None,
+) -> list[str]:
+    if not options:
+        return []
+
+    interactive_tty = key_reader is not None or (
+        sys.stdin.isatty() and sys.stdout.isatty() and _enable_windows_ansi()
+    )
+    if not interactive_tty:
+        return _prompt_multi(title, options, allow_empty=allow_empty)
+
+    reader = key_reader or _read_checkbox_key
+    cursor = 0
+    selected: set[int] = set(range(len(options))) if default_selected else set()
+    notice = ""
+
+    print(f"\n{title}")
+    print("  (↑/↓ or j/k: move, Space: toggle, a: toggle all, Enter: confirm, Esc: cancel)")
+
+    rendered_lines = 0
+    while True:
+        cols = max(20, shutil.get_terminal_size((80, 24)).columns - 1)
+        lines: list[str] = []
+        for idx, (_, label) in enumerate(options):
+            pointer = ">" if idx == cursor else " "
+            mark = "x" if idx in selected else " "
+            lines.append(_truncate_line(f"  {pointer} [{mark}] {label}", cols))
+        status_text = notice or f"  Selected: {len(selected)}/{len(options)}"
+        lines.append(_truncate_line(status_text, cols))
+
+        if rendered_lines:
+            sys.stdout.write(f"\x1b[{rendered_lines}A")
+        for ln in lines:
+            sys.stdout.write(f"\r\x1b[2K{ln}\n")
+        sys.stdout.flush()
+        rendered_lines = len(lines)
+
+        key = reader()
+        if key == "CANCEL":
+            sys.stdout.write("\x1b[1A\r\x1b[2K  Cancelled.\n")
+            sys.stdout.flush()
+            raise InstallerCancelled
+        notice = ""
+        cursor, selected, done = _apply_checkbox_key(key, cursor, selected, len(options))
+        if done:
+            if not selected and not allow_empty:
+                notice = "  Select at least one item before pressing Enter."
+                continue
+            chosen = [options[i][0] for i in range(len(options)) if i in selected]
+            summary = ", ".join(chosen) if chosen else empty_label
+            sys.stdout.write(f"\x1b[1A\r\x1b[2K  Selected: {summary}\n")
+            sys.stdout.flush()
+            return chosen
+
+
 def _interactive_wizard(repo_root: Path, mcp_gen: ModuleType) -> dict[str, object]:
     print("s66-mk-skills-lite Installer / Updater")
     scope = _prompt_single(
@@ -471,48 +661,43 @@ def _interactive_wizard(repo_root: Path, mcp_gen: ModuleType) -> dict[str, objec
     else:
         output_root = Path.home().resolve()
 
-    targets = _prompt_multi(
+    targets = _prompt_checkbox(
         "2. Target agent(s):",
         [(k, TARGET_LABELS[k]) for k in TARGETS],
+        default_selected=True,
+        allow_empty=False,
     )
-    components = _prompt_multi(
+    components = _prompt_checkbox(
         "3. Components to install/update:",
         [(k, COMPONENT_LABELS[k]) for k in COMPONENTS],
+        default_selected=True,
+        allow_empty=False,
     )
 
     include_all_optional = False
     optional_names: list[str] = []
     if "skills" in components:
-        skill_mode = _prompt_single(
-            "4. Skills selection:",
-            [
-                ("core", "Core workflow skills only (skills/)"),
-                ("all", "Core + all optional skills"),
-                ("pick", "Core + select specific optional skills"),
-            ],
-            default_index=1,
-        )
-        if skill_mode == "all":
-            include_all_optional = True
-        elif skill_mode == "pick":
-            available_opt = _discover_skill_bundles(repo_root / "optional-skills")
-            if available_opt:
-                optional_names = _prompt_multi(
-                    "Select optional skills:",
-                    [(name, name) for name in available_opt],
-                    allow_empty=True,
-                )
+        available_opt = _discover_skill_bundles(repo_root / "optional-skills")
+        if available_opt:
+            optional_names = _prompt_checkbox(
+                "4. Optional skills to include (core skills/ are always installed; press Enter for core only):",
+                [(name, name) for name in available_opt],
+                default_selected=False,
+                allow_empty=True,
+                empty_label="none (core skills only)",
+            )
 
     selected_mcps: list[str] | None = None
     if "mcp" in components:
         bundles = [b.name for b in mcp_gen.discover_bundles(repo_root / "mcp-server")]
-        if len(bundles) > 1:
-            selected_mcps = _prompt_multi(
+        if bundles:
+            selected_mcps = _prompt_checkbox(
                 "5. MCP servers to install/update:",
                 [(name, name) for name in bundles],
+                default_selected=True,
+                allow_empty=True,
+                empty_label="none (MCP skipped)",
             )
-        else:
-            selected_mcps = bundles
 
     return {
         "scope": scope,
@@ -677,6 +862,11 @@ def run(argv: list[str] | None = None) -> int:
 
         if args.verbose:
             print(f"Completed: {len(actions)} change(s) applied.")
+        return 0
+    except InstallerCancelled:
+        return 0
+    except KeyboardInterrupt:
+        print("\nCancelled.")
         return 0
     except (InstallerError, OSError, UnicodeError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

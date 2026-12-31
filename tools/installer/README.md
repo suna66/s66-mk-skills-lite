@@ -30,10 +30,10 @@ uv run --project tools/installer tools/installer/install.py
 The wizard prompts you for:
 
 1. **Scope**: `Project` or `Global`
-2. **Target agent(s)**: `GitHub Copilot`, `Google Antigravity`, `Claude Code` (multi-select)
-3. **Component(s)**: `Rules`, `Skills`, `MCP servers` (multi-select)
-4. **Skills selection** (if selected): core only / core + all optional / pick optional skills
-5. **MCP selection** (if selected): all or specific server bundles under `mcp-server/`
+2. **Target agent(s)**: `GitHub Copilot`, `Google Antigravity`, `Claude Code` (checkbox selector, starts all checked)
+3. **Component(s)**: `Rules`, `Skills`, `MCP servers` (checkbox selector, starts all checked)
+4. **Optional skills selection** (if `Skills` selected): checkbox selector (`↑/↓` or `j/k` to move, `Space` to toggle, `a` to toggle all, `Enter` to confirm, `Esc` to cancel; core `skills/` are always installed and all optional skills start unchecked so pressing `Enter` immediately installs core only)
+5. **MCP selection** (if `MCP servers` selected): checkbox selector for server bundles under `mcp-server/` (starts all checked; all checkbox steps fall back to numbered input on non-TTY terminals)
 6. Confirmation after previewing `CREATE` / `UPDATE` / `DELETE` actions
 
 ## Non-Interactive Usage
