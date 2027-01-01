@@ -5,11 +5,8 @@ activation: always
 
 # Testing Rules
 
-- Respect active skill boundaries: when running a read-only or design-only workflow/skill (e.g., code review, QA design, or gated bug investigation), do not execute tests/builds or edit test files unless explicitly authorized (except safe, non-destructive minimal repro checks explicitly permitted by a bug-investigation skill such as `mk-fix`).
-- Derive tests from expected behavior and acceptance criteria, covering happy paths, boundaries, invalid inputs, error paths, and regressions proportional to risk.
-- Keep tests deterministic and isolated; control time, randomness, environment, and external dependencies, and clean up temporary state.
-- Use unit tests for focused logic, integration tests for boundaries and contracts, and end-to-end tests for critical user journeys; assert observable behavior rather than brittle internal details.
-- During authorized bug-fix implementation, add a regression test that reproduces the defect and passes after the fix when feasible.
-- Use synthetic test data free of real secrets or personal data; never delete or weaken meaningful assertions merely to force a pass.
-- When code or configuration changes are made, run proportionate check-only lint, typecheck, build, and test commands available locally (without triggering unapproved network fetches or repo-wide reformatting) and report exact commands, outcomes, and skipped checks honestly.
-- Preserve stable test IDs (e.g., `QA-*`); leave separate QA test-case specs (e.g., `docs/qa/`) to their owning QA design workflow rather than mutating them during implementation or execution runs.
+- Respect active skill boundaries: during read-only or design-only skills (e.g., review, QA design, gated bug investigation), do not run tests/builds or edit test files unless authorized (except safe, non-destructive minimal repro checks permitted by a skill such as `mk-fix`).
+- Cover expected behavior, acceptance criteria, boundaries, invalid/error paths, and—on authorized bug fixes—a regression test reproducing the defect when feasible.
+- Keep tests deterministic and isolated with synthetic data free of real secrets or PII; never delete or weaken meaningful assertions just to force a pass.
+- After code or config edits, run proportionate local check-only lint, typecheck, build, and test commands (no unapproved network fetches or repo-wide reformatting) and report exact commands, outcomes, and skipped checks honestly.
+- Preserve stable test IDs (e.g., `QA-*`); leave separate QA specs (e.g., `docs/qa/`) to their owning workflow rather than mutating them during implementation or execution runs.
