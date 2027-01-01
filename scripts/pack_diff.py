@@ -276,6 +276,60 @@ def resolve_doc_path(root: Path, rel: str) -> Path | None:
     return candidate
 
 
+def _collect_filtered_git_diff(
+    root: Path,
+    base_diff_args: list[str],
+    *,
+    strict_error_label: str | None = None,
+) -> tuple[list[tuple[str, list[str]]], list[str]]:
+    """List changed paths via --name-only -z first, then fetch diffs skipping excluded noise."""
+    rc_n, name_out = run_git(root, ["diff", "--name-only", "-z", *base_diff_args])
+    if rc_n != 0:
+        if strict_error_label:
+            raise ValueError(f"git diff failed for {strict_error_label}")
+        return [], []
+
+    excluded_notes: list[str] = []
+    excluded_paths: list[str] = []
+    included_paths: list[str] = []
+    seen_names: set[str] = set()
+    for rel_path in name_out.split("\0"):
+        if not rel_path or rel_path in seen_names:
+            continue
+        seen_names.add(rel_path)
+        reason = is_excluded_diff_path(rel_path)
+        if reason:
+            excluded_notes.append(f"{rel_path} ({reason})")
+            excluded_paths.append(rel_path)
+        else:
+            included_paths.append(rel_path)
+
+    if not included_paths:
+        return [], excluded_notes
+
+    if not excluded_paths:
+        rc_d, raw_diff = run_git(root, ["diff", "--no-color", *base_diff_args])
+        if rc_d != 0 and strict_error_label:
+            raise ValueError(f"git diff failed for {strict_error_label}")
+        return split_unified_diff(raw_diff), excluded_notes
+
+    if len(excluded_paths) <= 50:
+        pathspecs = [".", *(f":(exclude,literal){p}" for p in excluded_paths)]
+        rc_d, raw_diff = run_git(root, ["diff", "--no-color", *base_diff_args, "--", *pathspecs])
+        if rc_d == 0:
+            return split_unified_diff(raw_diff), excluded_notes
+
+    # Fallback: chunk included paths when excluded list is huge or pathspec magic fails.
+    sections: list[tuple[str, list[str]]] = []
+    chunk_size = 80
+    for idx in range(0, len(included_paths), chunk_size):
+        chunk = included_paths[idx : idx + chunk_size]
+        rc_d, raw_diff = run_git(root, ["diff", "--no-color", *base_diff_args, "--", *chunk])
+        if rc_d == 0:
+            sections.extend(split_unified_diff(raw_diff))
+    return sections, excluded_notes
+
+
 def pack_context(
     root: Path,
     *,
@@ -315,24 +369,48 @@ def pack_context(
         rc_top, _ = run_git(resolved_root, ["rev-parse", "--show-toplevel"])
         if rc_top == 0:
             is_git = True
+            seen_excluded: set[str] = set()
             if git_range:
-                rc_d, raw_diff = run_git(resolved_root, ["diff", "--no-color", git_range])
-                if rc_d != 0:
-                    raise ValueError(f"git diff failed for range: {git_range}")
-                raw_sections = split_unified_diff(raw_diff)
+                raw_sections, pre_excluded = _collect_filtered_git_diff(
+                    resolved_root,
+                    [git_range],
+                    strict_error_label=f"range: {git_range}",
+                )
+                for note in pre_excluded:
+                    if note not in seen_excluded:
+                        excluded_files.append(note)
+                        seen_excluded.add(note)
             else:
-                _, staged = run_git(resolved_root, ["diff", "--no-color", "--cached"])
-                _, unstaged = run_git(resolved_root, ["diff", "--no-color"])
-                raw_sections = split_unified_diff(staged) + split_unified_diff(unstaged)
-                rc_u, u_out = run_git(resolved_root, ["ls-files", "--others", "--exclude-standard"])
+                rc_head, _ = run_git(resolved_root, ["rev-parse", "--verify", "HEAD"])
+                if rc_head == 0:
+                    raw_sections, pre_excluded = _collect_filtered_git_diff(
+                        resolved_root,
+                        ["HEAD"],
+                    )
+                    for note in pre_excluded:
+                        if note not in seen_excluded:
+                            excluded_files.append(note)
+                            seen_excluded.add(note)
+                else:
+                    staged_secs, staged_excl = _collect_filtered_git_diff(resolved_root, ["--cached"])
+                    unstaged_secs, unstaged_excl = _collect_filtered_git_diff(resolved_root, [])
+                    raw_sections = staged_secs + unstaged_secs
+                    for note in staged_excl + unstaged_excl:
+                        if note not in seen_excluded:
+                            excluded_files.append(note)
+                            seen_excluded.add(note)
+                rc_u, u_out = run_git(resolved_root, ["ls-files", "--others", "--exclude-standard", "-z"])
                 if rc_u == 0:
-                    untracked_files = sorted(ln.strip() for ln in u_out.splitlines() if ln.strip())
+                    untracked_files = sorted(p for p in u_out.split("\0") if p)
 
             seen_changed: set[str] = set()
             for rel_path, lines in raw_sections:
                 reason = is_excluded_diff_path(rel_path)
                 if reason:
-                    excluded_files.append(f"{rel_path} ({reason})")
+                    note = f"{rel_path} ({reason})"
+                    if note not in seen_excluded:
+                        excluded_files.append(note)
+                        seen_excluded.add(note)
                     continue
                 if rel_path not in seen_changed:
                     changed_files.append(rel_path)

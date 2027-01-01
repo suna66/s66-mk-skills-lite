@@ -1,10 +1,15 @@
 ---
 name: mk-fix
 description: >-
-  Investigate unclear or hard-to-reproduce bugs, establish evidence-backed root causes, and present a minimal fix plan in chat for approval before any code change. Localized clear-cause bugs go straight to mk-implement (バグ調査, 原因調査, 修正方針).
+  Investigate unclear or hard-to-reproduce bugs, establish evidence-backed root causes, and present a minimal fix plan in chat for approval before any code change. Use when diagnosing defects whose root cause is unknown; localized clear-cause bugs go straight to mk-implement (バグ調査, 原因調査, 修正方針).
+license: MIT
+compatibility: Optional python3 for _shared/scripts/run_checks.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-fix (mk-devteam-lite)
+# mk-fix
 
 Investigate unclear, intermittent, or cross-component bugs and propose a minimal, safe fix plan **directly in chat—do not create `docs/issues/` files.**
 

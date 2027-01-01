@@ -2,9 +2,13 @@
 name: mk-spec
 description: >-
   Draft or refine a lightweight ephemeral request ticket in docs/spec/<slug>.md (or external Issue body) with Goal, Scope, Out of Scope, AC, and open questions. Use for capturing and clarifying feature/change requests; use mk-issue to convert/post designated docs as GitHub Issues (要求整理, 要件メモ作成, 質問洗い出し).
+license: MIT
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-spec (mk-devteam-lite)
+# mk-spec
 
 Turn a user request into a concise, actionable **request ticket**—the local equivalent of a Git Issue. In `mk-devteam-lite`, `docs/spec/` is **not** a permanent SSOT: it stays open only until the required downstream steps (typically `mk-design`, `mk-implement`, and `mk-review`; `mk-design` may be skipped when external behavior/contracts are unchanged) finish and the user approves deletion (or moving to `docs/spec/archive/` when `AGENTS.md` explicitly forbids deletion; Git history keeps the record). If the project uses external Issues, output the Issue body instead of creating a duplicate file.
 
@@ -57,7 +61,7 @@ Always report in the final response (localized to the configured language): `Rea
 
 ## Workflow
 
-1. **Understand the request:** Extract goal, actors, constraints, scope, out-of-scope, and ambiguities. Check `docs/design/` only as read-only context when modifying an existing feature (when `md-analysis` MCP tools such as `search_docs`/`get_section` are available, prefer them over loading entire large Markdown files).
+1. **Understand the request:** Extract goal, actors, constraints, scope, out-of-scope, and ambiguities. Check `docs/design/` only as read-only context when modifying an existing feature.
 2. **Draft the ticket:** Fill the minimal template above. Separate confirmed facts from proposals/questions.
 3. **Clarify high-impact blockers:** Ask concise, decision-oriented questions for anything blocking design or safety (`[High]`). Update the ticket as answers arrive.
 4. **Assess Level & handoff:** Evaluate the Level 0–3 gate above. Recommend proceeding (after user confirmation) only at Level 3: route to `mk-design` by default, or directly to `mk-implement` when the change does not affect external behavior, API/DB contracts, permissions, or state transitions. When helpful for stakeholder alignment (or when requested), also provide a short **non-technical confirmation summary** in chat (included / excluded / decisions needed) ready to send to the customer.

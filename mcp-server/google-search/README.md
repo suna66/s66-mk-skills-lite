@@ -24,6 +24,10 @@ Google Search Grounding MCP server (stdio) using `google-genai` (`vertex_express
 | `GOOGLE_APPLICATION_CREDENTIALS` | Optional (`vertex_adc`) | — | Standard ADC env var pointing to a service account JSON key file (read by `google.auth.default()`, not by `GOOGLE_SEARCH_API_KEY`). Not needed when using `gcloud auth application-default login` |
 | `GOOGLE_SEARCH_TIMEOUT_MS` | No | `30000` | Request timeout in milliseconds (`1000`–`120000`) |
 | `GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS` | No | `false` | `true` or `false`. Must be `true` on hosts that render Google Search suggestions; when `false`, calls return `HOST_RENDERING_NOT_CONFIGURED` without making external requests |
+| `GOOGLE_SEARCH_THINKING_BUDGET` | No | *(model default)* | Optional integer (`-1` for dynamic, `0` to disable thinking on models that support it such as `gemini-2.5-flash`, or `1`–`24576`). Mutually exclusive with `GOOGLE_SEARCH_THINKING_LEVEL` |
+| `GOOGLE_SEARCH_THINKING_LEVEL` | No | *(model default)* | Optional thinking level (`minimal`, `low`, `medium`, `high`) for models that use discrete levels (e.g., Gemini 3+). Mutually exclusive with `GOOGLE_SEARCH_THINKING_BUDGET` |
+
+> **Latency & token tip:** Grounded search answers are capped at 1,024 output tokens. On thinking-enabled models, setting `GOOGLE_SEARCH_THINKING_BUDGET="0"` (for `gemini-2.5-flash`) or `GOOGLE_SEARCH_THINKING_LEVEL="minimal"` / `"low"` (for Gemini 3+) reduces latency and prevents thinking tokens from triggering `MAX_TOKENS` (`incomplete`).
 
 Never hardcode or commit real API keys into repository config files; inject them via your shell or secret manager.
 

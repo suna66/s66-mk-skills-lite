@@ -196,12 +196,32 @@ def _run_git_readonly(root: Path, args: list[str]) -> tuple[int, str]:
             cwd=str(root),
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=5,
             check=False,
         )
-        return proc.returncode, proc.stdout.strip()
+        return proc.returncode, proc.stdout.rstrip("\r\n")
     except (OSError, subprocess.SubprocessError):
         return -1, ""
+
+
+def _parse_porcelain_v2_dirty(line: str) -> str | None:
+    if line.startswith("? "):
+        return f"?? {line[2:]}"
+    if line.startswith("1 "):
+        parts = line.split(" ", 8)
+        if len(parts) == 9:
+            return f"{parts[1]} {parts[8]}"
+    elif line.startswith("2 "):
+        parts = line.split(" ", 9)
+        if len(parts) == 10:
+            path = parts[9].split("\t", 1)[0]
+            return f"{parts[1]} {path}"
+    elif line.startswith("u "):
+        parts = line.split(" ", 10)
+        if len(parts) == 11:
+            return f"{parts[1]} {parts[10]}"
+    return None
 
 
 def probe_git(root: Path) -> dict[str, object]:
@@ -209,24 +229,29 @@ def probe_git(root: Path) -> dict[str, object]:
     if not git_dir.exists():
         return {"is_git_repo": False}
 
-    rc_top, top = _run_git_readonly(root, ["rev-parse", "--show-toplevel"])
-    if rc_top != 0:
+    rc, status_out = _run_git_readonly(root, ["status", "--porcelain=v2", "--branch"])
+    if rc != 0:
         return {"is_git_repo": False}
 
-    rc_head, _ = _run_git_readonly(root, ["rev-parse", "--verify", "HEAD"])
-    has_commits = rc_head == 0
+    branch_oid = ""
+    branch_head = ""
+    dirty_lines: list[str] = []
+    for ln in status_out.splitlines():
+        if ln.startswith("# branch.oid "):
+            branch_oid = ln[13:].strip()
+        elif ln.startswith("# branch.head "):
+            branch_head = ln[14:].strip()
+        elif not ln.startswith("#") and ln.strip():
+            entry = _parse_porcelain_v2_dirty(ln)
+            if entry:
+                dirty_lines.append(entry)
 
-    rc_branch, branch = _run_git_readonly(root, ["branch", "--show-current"])
-    if rc_branch != 0 or not branch:
-        rc_sym, sym = _run_git_readonly(root, ["symbolic-ref", "--short", "HEAD"])
-        branch = sym if rc_sym == 0 and sym else ("(detached)" if has_commits else "(unborn)")
-
-    rc_status, status_out = _run_git_readonly(root, ["status", "--porcelain"])
-    dirty_lines = [ln.strip() for ln in status_out.splitlines() if ln.strip()] if rc_status == 0 else []
+    has_commits = bool(branch_oid) and branch_oid != "(initial)"
+    branch = branch_head or ("(detached)" if has_commits else "(unborn)")
 
     return {
         "is_git_repo": True,
-        "repo_root": top,
+        "repo_root": root.as_posix(),
         "has_commits": has_commits,
         "branch": branch,
         "dirty_count": len(dirty_lines),
@@ -265,7 +290,16 @@ def probe_top_level(scan_root: Path) -> list[str]:
     return items[:40]
 
 
-def scan_workspace(root: Path, scan_root: Path) -> dict[str, object]:
+_ALL_TF_PROVIDERS = frozenset({
+    "AWS (Terraform)",
+    "Azure (Terraform)",
+    "GCP (Terraform)",
+})
+
+
+def _scan_workspace_with_cache(
+    root: Path, scan_root: Path
+) -> tuple[dict[str, object], dict[str, dict[str, object]]]:
     lang_counts: Counter[str] = Counter()
     manifests: list[str] = []
     lockfiles: list[str] = []
@@ -336,7 +370,7 @@ def scan_workspace(root: Path, scan_root: Path) -> dict[str, object]:
                 text = _safe_read_text(fpath, max_bytes=8192)
                 if text and "schema.management.azure.com" in text:
                     iac_signals.add("Azure ARM")
-            if ext == ".tf":
+            if ext == ".tf" and not _ALL_TF_PROVIDERS.issubset(iac_signals):
                 text = _safe_read_text(fpath, max_bytes=16384)
                 if text:
                     if 'provider "aws"' in text or "aws_" in text:
@@ -356,22 +390,25 @@ def scan_workspace(root: Path, scan_root: Path) -> dict[str, object]:
         if truncated:
             break
 
-    # Check package.json for React Native / CDK / frameworks
+    # Parse package.json once and reuse the parsed dict in extract_commands().
+    pkg_cache: dict[str, dict[str, object]] = {}
     for m_rel in manifests[:10]:
         if Path(m_rel).name == "package.json":
             text = _safe_read_text(root / m_rel)
             if text:
                 try:
                     pkg = json.loads(text)
-                    deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
-                    if "aws-cdk-lib" in deps or "aws-cdk" in deps:
-                        iac_signals.add("AWS CDK")
-                    if "react-native" in deps or "expo" in deps:
-                        mobile_signals.add("React Native")
+                    if isinstance(pkg, dict):
+                        pkg_cache[m_rel] = pkg
+                        deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
+                        if "aws-cdk-lib" in deps or "aws-cdk" in deps:
+                            iac_signals.add("AWS CDK")
+                        if "react-native" in deps or "expo" in deps:
+                            mobile_signals.add("React Native")
                 except (ValueError, TypeError):
                     pass
 
-    return {
+    scan = {
         "files_scanned": min(file_count, MAX_SCAN_FILES),
         "truncated": truncated,
         "languages": dict(lang_counts.most_common(10)),
@@ -382,27 +419,42 @@ def scan_workspace(root: Path, scan_root: Path) -> dict[str, object]:
         "mobile_platforms": sorted(mobile_signals),
         "test_dirs": sorted(test_dirs)[:15],
     }
+    return scan, pkg_cache
 
 
-def extract_commands(root: Path, manifests: list[str]) -> dict[str, object]:
+def scan_workspace(root: Path, scan_root: Path) -> dict[str, object]:
+    return _scan_workspace_with_cache(root, scan_root)[0]
+
+
+def extract_commands(
+    root: Path,
+    manifests: list[str],
+    *,
+    pkg_cache: dict[str, dict[str, object]] | None = None,
+) -> dict[str, object]:
     commands: dict[str, object] = {}
 
     # package.json scripts
     pkg_scripts: dict[str, dict[str, str]] = {}
     for m_rel in manifests:
         if Path(m_rel).name == "package.json" and len(pkg_scripts) < 4:
-            text = _safe_read_text(root / m_rel)
-            if not text:
+            data = pkg_cache.get(m_rel) if pkg_cache is not None else None
+            if data is None:
+                text = _safe_read_text(root / m_rel)
+                if not text:
+                    continue
+                try:
+                    loaded = json.loads(text)
+                    data = loaded if isinstance(loaded, dict) else None
+                except (ValueError, TypeError):
+                    continue
+            if not data:
                 continue
-            try:
-                data = json.loads(text)
-                scripts = data.get("scripts")
-                if isinstance(scripts, dict) and scripts:
-                    pkg_scripts[m_rel] = {
-                        str(k): str(v)[:100] for k, v in list(scripts.items())[:15]
-                    }
-            except (ValueError, TypeError):
-                pass
+            scripts = data.get("scripts")
+            if isinstance(scripts, dict) and scripts:
+                pkg_scripts[m_rel] = {
+                    str(k): str(v)[:100] for k, v in list(scripts.items())[:15]
+                }
     if pkg_scripts:
         commands["npm_scripts"] = pkg_scripts
 
@@ -626,7 +678,7 @@ def build_report(root: Path, target: str | None = None) -> dict[str, object]:
         rel_target = "."
 
     gitignore = probe_gitignore(resolved_root)
-    scan = scan_workspace(resolved_root, scan_root)
+    scan, pkg_cache = _scan_workspace_with_cache(resolved_root, scan_root)
     manifests = scan["manifests"]
     assert isinstance(manifests, list)
 
@@ -637,7 +689,7 @@ def build_report(root: Path, target: str | None = None) -> dict[str, object]:
         "gitignore": gitignore,
         "top_level": probe_top_level(scan_root),
         "scan": scan,
-        "commands": extract_commands(resolved_root, manifests),
+        "commands": extract_commands(resolved_root, manifests, pkg_cache=pkg_cache),
         "mk_docs": probe_mk_docs(resolved_root, gitignore),
     }
 

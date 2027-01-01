@@ -2,9 +2,14 @@
 name: mk-issue
 description: >-
   Convert user-designated source documents into GitHub Issue Markdown (task, bug, requirement, release), and optionally create or update issues via authenticated `gh` CLI after two-phase approval. Use mk-spec to clarify unframed requests (Issue下書き, GitHub Issue変換, Issue起票, Issue更新).
+license: MIT
+compatibility: Requires authenticated gh CLI only for remote create/update; output mode needs no CLI.
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-issue (mk-devteam-lite)
+# mk-issue
 
 Convert designated source documents into one GitHub Issue draft per requested ticket (`Title: ...` followed by a Markdown body). Default to `output` mode (Markdown only); mutate remote GitHub Issues only when explicitly requested and approved after previewing the exact change.
 

@@ -103,6 +103,33 @@ class RepoProbeTests(unittest.TestCase):
             self.assertEqual(report["target"], "backend")
             self.assertEqual(report["scan"]["languages"], {"Python": 1})
 
+    def test_git_probe_unborn_committed_and_dirty(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-b", "main"], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Tester"], cwd=str(root), check=True, capture_output=True)
+
+            unborn = probe.probe_git(root)
+            self.assertTrue(unborn["is_git_repo"])
+            self.assertFalse(unborn["has_commits"])
+            self.assertEqual(unborn["branch"], "main")
+            self.assertEqual(unborn["dirty_count"], 0)
+
+            (root / "a.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "a.py"], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "init"], cwd=str(root), check=True, capture_output=True)
+
+            (root / "a.py").write_text("x = 2\n", encoding="utf-8")
+            (root / "b.py").write_text("y = 1\n", encoding="utf-8")
+            dirty = probe.probe_git(root)
+            self.assertTrue(dirty["is_git_repo"])
+            self.assertTrue(dirty["has_commits"])
+            self.assertEqual(dirty["branch"], "main")
+            self.assertEqual(dirty["dirty_count"], 2)
+            self.assertTrue(any("a.py" in item for item in dirty["dirty_sample"]))
+            self.assertTrue(any("b.py" in item for item in dirty["dirty_sample"]))
+
     def test_rule_gen_bundle_exclusions_filter_generated_and_env_files(self) -> None:
         rule_gen = _load_module("rule_gen_exclusions", RULE_GEN_PATH)
         with tempfile.TemporaryDirectory() as tmp:
@@ -229,6 +256,27 @@ class RepoProbeTests(unittest.TestCase):
                 self.assertTrue((shared_dir / "check_hygiene.py").is_file())
                 self.assertTrue((out_installer / base / "mk-auto" / "SKILL.md").is_file())
                 self.assertFalse((shared_dir / "tests").exists())
+
+                # Target-resolved _shared/scripts path expansion
+                review_md = (out_installer / base / "mk-review" / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn(f"{base}/_shared/scripts/pack_diff.py", review_md)
+                self.assertNotIn("../_shared/scripts/", review_md)
+
+                # Claude-only frontmatter extensions must stay scoped to .claude/skills
+                security_md = (out_installer / base / "mk-security" / "SKILL.md").read_text(encoding="utf-8")
+                auto_md = (out_installer / base / "mk-auto" / "SKILL.md").read_text(encoding="utf-8")
+                agents_md = (out_installer / base / "mk-agents" / "SKILL.md").read_text(encoding="utf-8")
+                if base == ".claude/skills":
+                    self.assertIn("context: fork", review_md)
+                    self.assertIn("context: fork", security_md)
+                    self.assertIn("disable-model-invocation: true", security_md)
+                    self.assertIn("disable-model-invocation: true", auto_md)
+                    self.assertIn("disable-model-invocation: true", agents_md)
+                    self.assertIn("argument-hint:", review_md)
+                else:
+                    self.assertNotIn("context: fork", review_md)
+                    self.assertNotIn("disable-model-invocation:", auto_md)
+                    self.assertNotIn("argument-hint:", review_md)
 
             inst_chk = subprocess.run(
                 [

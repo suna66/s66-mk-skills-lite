@@ -2,9 +2,14 @@
 name: mk-security
 description: >-
   Local read-only security audit of dependencies, Web/API/mobile, transport, and cloud IaC (AWS CDK/CFn, Terraform, Azure Bicep/ARM, GCP, Docker/CI) for vulnerabilities, misconfigs, and open ports. Standalone; chat output; use mk-review for PR diffs (セキュリティチェック, 脆弱性チェック, セキュリティ監査, 依存ライブラリ監査, IaCセキュリティ, CDK/Terraform/Azureセキュリティ).
+license: MIT
+compatibility: Optional python3 for _shared/scripts/repo_probe.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-security (Standalone Optional Skill)
+# mk-security
 
 Perform an evidence-backed **local security audit** across (1) dependencies, tools, and CI/supply chain, (2) Web/API/mobile app, transport, STRIDE threat model, and working-tree secrets, and (3) multi-cloud IaC misconfigurations and unnecessary exposed ports (AWS CDK/CFn, Terraform/OpenTofu, Azure Bicep/ARM, GCP, Docker/Kubernetes).
 

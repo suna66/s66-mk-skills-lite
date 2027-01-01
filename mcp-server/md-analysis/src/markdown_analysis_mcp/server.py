@@ -275,7 +275,11 @@ def create_mcp_server(service: MarkdownAnalysisService):
         output_mode: str | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
-        """Search Markdown headings, sections, filenames, requirement IDs, and diagram elements."""
+        """Search Markdown headings, sections, filenames, requirement IDs, and diagram elements.
+
+        Prefer this over loading entire large Markdown specs or design docs into context;
+        use the returned section_id with get_section to read only the needed section.
+        """
         return service.search_docs(
             query=query,
             paths=paths,
@@ -296,7 +300,10 @@ def create_mcp_server(service: MarkdownAnalysisService):
         diagram_detail: str | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
-        """Fetch raw Markdown content for a section_id returned by search_docs."""
+        """Fetch raw Markdown content for a section_id returned by search_docs within a token budget.
+
+        Prefer targeted section reads (and cursor pagination if truncated) over reading whole large docs.
+        """
         return service.get_section(
             file=file,
             section_id=section_id,
@@ -316,7 +323,10 @@ def create_mcp_server(service: MarkdownAnalysisService):
         max_tokens: int | None = None,
         cursor: str | None = None,
     ) -> dict[str, object]:
-        """Run structural analysis: related_sections, references, constraints, and diagrams."""
+        """Run structural analysis across Markdown docs: related_sections, references, constraints, and diagrams.
+
+        Use for cross-document spec/design impact or link tracing without loading full files into context.
+        """
         return service.analyze_docs(
             query=query,
             paths=paths,

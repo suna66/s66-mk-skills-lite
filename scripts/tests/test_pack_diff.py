@@ -129,6 +129,32 @@ class PackDiffTests(unittest.TestCase):
             self.assertIn("0/1 checked", output)
             self.assertIn("Build CLI", output)
 
+    def test_staged_and_unstaged_same_file_emitted_once(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _git(root, "init", "-b", "main")
+            _git(root, "config", "user.email", "test@example.com")
+            _git(root, "config", "user.name", "Test User")
+            (root / "mod.py").write_text("a = 1\n", encoding="utf-8")
+            _git(root, "add", "mod.py")
+            _git(root, "commit", "-m", "init")
+
+            # Stage one edit, then make another unstaged edit to the same file
+            (root / "mod.py").write_text("a = 2\n", encoding="utf-8")
+            _git(root, "add", "mod.py")
+            (root / "mod.py").write_text("a = 3\n", encoding="utf-8")
+
+            output = pack_diff.pack_context(
+                root,
+                git_range=None,
+                chg_arg=None,
+                max_diff_lines=200,
+                max_file_lines=60,
+                no_git=False,
+            )
+            self.assertEqual(output.count("### mod.py"), 1)
+            self.assertIn("+a = 3", output)
+
 
 if __name__ == "__main__":
     unittest.main()

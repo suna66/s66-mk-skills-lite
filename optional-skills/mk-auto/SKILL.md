@@ -2,9 +2,14 @@
 name: mk-auto
 description: >-
   Orchestrate an end-to-end local workflow (mk-spec, mk-design, mk-implement with tests, and mk-review) for standalone tools and small-to-medium changes, delegating low-risk intermediate approvals after one pre-flight confirmation with zero Git mutations and strict hard stops. Use individual skills for high-risk or large changes (自動開発, 全自動実装, ワンストップ開発, ツール自動作成).
+license: MIT
+compatibility: Optional git and python3 for _shared/scripts helper scripts.
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-auto (mk-devteam-lite optional)
+# mk-auto
 
 Orchestrate a bounded, end-to-end local loop—framing, design, TDD implementation, automated tests, and review—for **standalone tools and small-to-medium changes**. After one pre-flight approval, delegate only reversible low-risk intermediate choices under strict hard stops. **Never mutate Git state**; hand off with copy-pasteable Git commands.
 
@@ -24,7 +29,7 @@ Orchestrate a bounded, end-to-end local loop—framing, design, TDD implementati
 
 ## Routes & Skill Orchestration
 
-Load sibling skill instructions (`../mk-*/SKILL.md` under the same skills root) to enforce each phase's contract; if a sibling skill is absent, follow the minimal `mk-devteam-lite` artifact contract and note the fallback. Prefer `md-analysis` MCP tools when reading large Markdown specs/designs.
+Load sibling skill instructions (`../mk-*/SKILL.md` under the same skills root) to enforce each phase's contract; if a sibling skill is absent, follow the minimal `mk-devteam-lite` artifact contract and note the fallback.
 
 - **Route S (Localized fix / small tweak, no contract change):** Pre-flight → `mk-implement` (TDD + automated tests) → `mk-review` → Handoff
 - **Route M (Existing feature change, no external/DB/API contract change):** Pre-flight → `mk-spec` (Level 3, zero `[High]` blockers) → `mk-implement` → `mk-review` → Handoff

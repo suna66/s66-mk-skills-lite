@@ -56,6 +56,11 @@ def _load_module() -> types.ModuleType:
             for key, value in kwargs.items():
                 setattr(self, key, value)
 
+    class _ThinkingConfig:
+        def __init__(self, **kwargs) -> None:
+            for key, value in kwargs.items():
+                setattr(self, key, value)
+
     class _HttpRetryOptions:
         def __init__(self, **kwargs) -> None:
             for key, value in kwargs.items():
@@ -70,6 +75,7 @@ def _load_module() -> types.ModuleType:
     types_mod.GoogleSearch = _GoogleSearch
     types_mod.Tool = _Tool
     types_mod.GenerateContentConfig = _GenerateContentConfig
+    types_mod.ThinkingConfig = _ThinkingConfig
     types_mod.HttpRetryOptions = _HttpRetryOptions
     types_mod.HttpOptions = _HttpOptions
     types_mod.GenerateContentResponse = object
@@ -355,13 +361,21 @@ def _grounded_response(
     )
 
 
-def _make_config(*, host_renders_suggestions: bool = True, timeout_ms: int = 30_000):
+def _make_config(
+    *,
+    host_renders_suggestions: bool = True,
+    timeout_ms: int = 30_000,
+    thinking_budget: int | None = None,
+    thinking_level: str | None = None,
+):
     return MOD.SearchConfig(
         backend="vertex_express",
         model="gemini-2.5-flash",
         timeout_ms=timeout_ms,
         host_renders_suggestions=host_renders_suggestions,
         api_key="SUPER_SECRET_API_KEY",
+        thinking_budget=thinking_budget,
+        thinking_level=thinking_level,
     )
 
 
@@ -458,12 +472,74 @@ class ConfigTests(unittest.TestCase):
                 },
                 "GOOGLE_CLOUD_PROJECT",
             ),
+            (
+                {
+                    "GOOGLE_SEARCH_BACKEND": "vertex_express",
+                    "GOOGLE_SEARCH_MODEL": "m",
+                    "GOOGLE_SEARCH_API_KEY": "k",
+                    "GOOGLE_SEARCH_THINKING_BUDGET": "abc",
+                },
+                "integer",
+            ),
+            (
+                {
+                    "GOOGLE_SEARCH_BACKEND": "vertex_express",
+                    "GOOGLE_SEARCH_MODEL": "m",
+                    "GOOGLE_SEARCH_API_KEY": "k",
+                    "GOOGLE_SEARCH_THINKING_BUDGET": "-2",
+                },
+                "between -1 and",
+            ),
+            (
+                {
+                    "GOOGLE_SEARCH_BACKEND": "vertex_express",
+                    "GOOGLE_SEARCH_MODEL": "m",
+                    "GOOGLE_SEARCH_API_KEY": "k",
+                    "GOOGLE_SEARCH_THINKING_LEVEL": "ultra",
+                },
+                "minimal, low, medium, or high",
+            ),
+            (
+                {
+                    "GOOGLE_SEARCH_BACKEND": "vertex_express",
+                    "GOOGLE_SEARCH_MODEL": "m",
+                    "GOOGLE_SEARCH_API_KEY": "k",
+                    "GOOGLE_SEARCH_THINKING_BUDGET": "0",
+                    "GOOGLE_SEARCH_THINKING_LEVEL": "low",
+                },
+                "only one of",
+            ),
         ]
         for env, pattern in cases:
             with self.subTest(env=env):
                 with mock.patch.dict(os.environ, env, clear=True):
                     with self.assertRaisesRegex(MOD.ConfigError, pattern):
                         MOD.load_config()
+
+    def test_load_config_thinking_options(self) -> None:
+        base_env = {
+            "GOOGLE_SEARCH_BACKEND": "vertex_express",
+            "GOOGLE_SEARCH_MODEL": "gemini-2.5-flash",
+            "GOOGLE_SEARCH_API_KEY": "k",
+        }
+        with mock.patch.dict(os.environ, base_env, clear=True):
+            cfg = MOD.load_config()
+            self.assertIsNone(cfg.thinking_budget)
+            self.assertIsNone(cfg.thinking_level)
+
+        with mock.patch.dict(
+            os.environ, {**base_env, "GOOGLE_SEARCH_THINKING_BUDGET": "0"}, clear=True
+        ):
+            cfg = MOD.load_config()
+            self.assertEqual(cfg.thinking_budget, 0)
+            self.assertIsNone(cfg.thinking_level)
+
+        with mock.patch.dict(
+            os.environ, {**base_env, "GOOGLE_SEARCH_THINKING_LEVEL": "MINIMAL"}, clear=True
+        ):
+            cfg = MOD.load_config()
+            self.assertIsNone(cfg.thinking_budget)
+            self.assertEqual(cfg.thinking_level, "minimal")
 
     def test_create_client_disables_sdk_retries(self) -> None:
         recorded: list[dict[str, object]] = []
@@ -740,6 +816,7 @@ class ServerBehaviorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(recorded["config"].max_output_tokens, MOD.MAX_OUTPUT_TOKENS)
         self.assertEqual(recorded["config"].candidate_count, 1)
         self.assertEqual(len(recorded["config"].tools), 1)
+        self.assertFalse(hasattr(recorded["config"], "thinking_config"))
         self.assertEqual(res.structured_content["status"], "ok")
         self.assertEqual(res.structured_content["answer"], "Python 3.13 is available.")
         self.assertEqual(
@@ -908,6 +985,22 @@ class ServerBehaviorTests(unittest.IsolatedAsyncioTestCase):
         r1, r2 = await asyncio.gather(t1, t2)
         self.assertEqual(r1.structured_content["status"], "ok")
         self.assertEqual(r2.structured_content["status"], "ok")
+
+    async def test_generate_applies_thinking_budget_and_level(self) -> None:
+        captured: list[object] = []
+
+        async def _generate_content(*, model, contents, config):
+            captured.append(config)
+            return _grounded_response()
+
+        client = types.SimpleNamespace(
+            models=types.SimpleNamespace(generate_content=_generate_content)
+        )
+        await MOD.generate(client, _make_config(thinking_budget=0), "q1")
+        await MOD.generate(client, _make_config(thinking_level="low"), "q2")
+
+        self.assertEqual(captured[0].thinking_config.thinking_budget, 0)
+        self.assertEqual(captured[1].thinking_config.thinking_level, "low")
 
 
 if __name__ == "__main__":

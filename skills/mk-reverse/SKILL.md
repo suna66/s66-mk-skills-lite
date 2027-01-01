@@ -2,9 +2,14 @@
 name: mk-reverse
 description: >-
   Reverse-engineer an undocumented codebase into lightweight, evidence-backed drafts under docs/reverse/ to bootstrap docs/design/ (SSOT) via mk-design, without editing source code or existing docs. Use when no design SSOT exists yet or to recover current behavior (既存コード解析, リバースエンジニアリング, 現行仕様復元, 正本初期構築).
+license: MIT
+compatibility: Optional python3 for _shared/scripts/repo_probe.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-reverse (mk-devteam-lite)
+# mk-reverse
 
 Reverse-engineer **current implementation** into concise, evidence-backed drafts so `mk-design` can bootstrap `docs/design/` (the single authoritative SSOT). **Observed code behavior is not an approved requirement.**
 

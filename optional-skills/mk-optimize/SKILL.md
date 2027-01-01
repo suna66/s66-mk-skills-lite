@@ -2,9 +2,14 @@
 name: mk-optimize
 description: >-
   Read-only code analysis under user-designated folders for dead/redundant logic, simplification, and performance or resource-efficiency gains. Standalone; chat output by default. Use mk-review for PR diffs and mk-audit for spec completeness (無駄実装, 簡略化, シンプル化, パフォーマンス改善, 最適化調査, リファクタリング候補).
+license: MIT
+compatibility: Optional python3 for _shared/scripts/repo_probe.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-optimize (Standalone Optional Skill)
+# mk-optimize
 
 Perform an evidence-backed **code simplification, redundancy removal, and performance/resource-efficiency analysis** inside user-designated folders. Focus on worthwhile, actionable improvements—not speculative style tweaks or premature optimization.
 

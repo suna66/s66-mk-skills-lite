@@ -2,9 +2,13 @@
 name: mk-plan
 description: >-
   Audit effort/cost estimates for hidden omissions and optimism bias, and design master schedules, milestones, WBS, dependency graphs, critical paths, and explicit risk buffers. Standalone; chat output by default; use mk-research for pre-project legal/lead-time discovery (見積もりチェック, WBS作成, 大日程, マイルストーン設計, バッファ設計, クリティカルパス).
+license: MIT
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-plan (Standalone Optional Skill)
+# mk-plan
 
 Stress-test effort and cost estimates for hidden omissions and optimism bias, and construct realistic, dependency-aware delivery plans (WBS, master schedule, milestones, critical path, and explicit risk buffers).
 
@@ -32,7 +36,7 @@ Consult [references/planning-checklist.md](references/planning-checklist.md) and
 
 ## Workflow
 
-1. **Inspect inputs:** Read designated estimates, proposals, specs, research notes, or WBS drafts (report inaccessible paths; prefer `md-analysis` MCP tools for large Markdown docs).
+1. **Inspect inputs:** Read designated estimates, proposals, specs, research notes, or WBS drafts (report inaccessible paths).
 2. **Audit estimates (when provided):** Rank omissions, cost gaps, and optimism biases by impact (`Critical` / `High` / `Medium` / `Low`).
 3. **Design/refine WBS & schedule:** Build WBS, dependencies, external waits, critical path, milestones, and explicit buffers (add a concise Mermaid Gantt/dependency diagram only if it improves clarity).
 4. **Validate math & feasibility:** Verify sums, utilization, calendar conversion, and fixed-deadline conflicts; if tight, present concrete tradeoff options (phased MVP cut, staffing caveats, or date adjustment).

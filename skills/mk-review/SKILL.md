@@ -1,10 +1,15 @@
 ---
 name: mk-review
 description: >-
-  Perform read-only evidence-based review of git diff or .chg/YYYYMMDD-<slug>.md changed files against docs/spec/ and docs/design/, outputting findings directly to chat or PR comment without editing files (コードレビュー, 差分レビュー, マージ前確認).
+  Perform read-only evidence-based review of git diff or .chg/YYYYMMDD-<slug>.md changed files against docs/spec/ and docs/design/, outputting findings directly to chat or PR comment without editing files. Use when reviewing code diffs or verifying changes before merge (コードレビュー, 差分レビュー, マージ前確認).
+license: MIT
+compatibility: Optional git and python3 for _shared/scripts/pack_diff.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-review (mk-devteam-lite)
+# mk-review
 
 Perform an independent, evidence-based review of bounded code changes. **Output findings in chat or PR comment only—never create `docs/review/` files.**
 
@@ -19,7 +24,7 @@ Perform an independent, evidence-based review of bounded code changes. **Output 
 ## Workflow
 
 1. **Resolve scope:** When `../_shared/scripts/pack_diff.py` is available, run it read-only first (`python3 <path>/pack_diff.py --root .`, adding `--range <rev>` when reviewing a specific range/PR) to collect filtered diffs (excluding lockfiles/generated noise), untracked previews, `.chg/` alignment checks, and linked `spec`/`design` excerpts in one pass; drill into specific files only where needed. Otherwise inspect explicit range/PR, active `.chg/YYYYMMDD-<slug>.md`, `git diff --cached`, `git diff`, and `git ls-files --others --exclude-standard` manually. Works without Git when `.chg/` or explicit target files are provided. If clean, say so rather than inventing findings.
-2. **Load context:** Read the active `.chg/YYYYMMDD-<slug>.md` (if present—verify whether every item is checked `[x]` and matches actual code), `docs/spec/<slug>.md` (if present), referenced `docs/design/<feature>.md` section, `AGENTS.md`, and any `mk-tester` summary provided (when `md-analysis` MCP tools such as `search_docs`/`get_section` are available, prefer them over loading entire large Markdown files).
+2. **Load context:** Read the active `.chg/YYYYMMDD-<slug>.md` (if present—verify whether every item is checked `[x]` and matches actual code), `docs/spec/<slug>.md` (if present), referenced `docs/design/<feature>.md` section, `AGENTS.md`, and any `mk-tester` summary provided.
 3. **Review priorities:** Correctness and contract/AC alignment first, then security, error handling/edge cases, data integrity, performance, and maintainability. When DB migrations or infra/cloud (e.g., AWS) files change, also check for destructive data-loss risks, backup/restore and rollback readiness, least-privilege IAM, cost spikes, and exposed secrets. Ignore trivial style preferences.
 4. **Report:** List findings ordered by severity (`Critical` / `High` / `Medium` / `Low` / `Question`), noting coverage, unperformed checks, and recommended owner (`mk-implement` / `mk-design` / `mk-fix` / `mk-qa`).
 5. **Completion check:** When no blocking findings remain and an open `docs/spec/<slug>.md` or `.chg/YYYYMMDD-<slug>.md` exists for this change, remind the user to approve deleting them (by the user or an explicitly instructed agent; or move `docs/spec/` to `docs/spec/archive/` if `AGENTS.md` requires it) after completion/merge.

@@ -1,10 +1,15 @@
 ---
 name: mk-implement
 description: >-
-  Implement changes as source code (detailed design) and automated tests from .chg/YYYYMMDD-<slug>.md, docs/spec/<slug>.md, and docs/design/<feature>.md, updating .chg/ checklists with TDD and strict safety approvals. Use mk-fix first for unclear bugs (実装, 詳細設計と実装, 機能実装, 局所バグ修正).
+  Implement changes as source code (detailed design) and automated tests from .chg/YYYYMMDD-<slug>.md, docs/spec/<slug>.md, and docs/design/<feature>.md, updating .chg/ checklists with TDD and strict safety approvals. Use when coding approved features, refactors, or localized clear-cause fixes; use mk-fix first for unclear bugs (実装, 詳細設計と実装, 機能実装, 局所バグ修正).
+license: MIT
+compatibility: Optional python3 for _shared/scripts/run_checks.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-implement (mk-devteam-lite)
+# mk-implement
 
 Implement changes using the active design-change checklist (`.chg/YYYYMMDD-<slug>.md`, if present), request ticket (`docs/spec/<slug>.md`, or external Issue), and relevant section of `docs/design/<feature>.md` as the contract—working without requiring `git diff`. **Source code and automated tests are the detailed design.**
 

@@ -71,19 +71,6 @@ def _load_module() -> types.ModuleType:
     stubs["mcp"] = mcp_mod
     stubs["mcp.server"] = mcp_srv
 
-    rbm = types.ModuleType("rank_bm25")
-
-    class _FakeBM25:
-        def __init__(self, corpus):
-            self.corpus = corpus
-
-        def get_scores(self, terms):
-            term_set = set(terms)
-            return [sum(1.0 for tok in doc if tok in term_set) for doc in self.corpus]
-
-    rbm.BM25Okapi = _FakeBM25
-    stubs["rank_bm25"] = rbm
-
     previous = {name: sys.modules.get(name) for name in stubs}
     try:
         sys.modules.update(stubs)

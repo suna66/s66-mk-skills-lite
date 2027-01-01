@@ -6,7 +6,6 @@
 #   "httpx",
 #   "trafilatura",
 #   "cachetools",
-#   "rank-bm25",
 # ]
 # ///
 """Evaluation adapter connecting evaluate.py to web_search_mcp.search_web."""

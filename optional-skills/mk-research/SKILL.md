@@ -2,9 +2,13 @@
 name: mk-research
 description: >-
   Conduct pre-project research and assumption analysis: benchmark comparable projects, investigate legal/regulatory, security, and external lead-time constraints, and surface hidden assumptions. Standalone; chat output by default; use mk-plan for WBS/schedule/estimate audits (事前調査, 前提整理, ベンチマーク調査, 法規制調査, リードタイム調査, 制約洗い出し).
+license: MIT
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-research (Standalone Optional Skill)
+# mk-research
 
 Perform evidence-backed **pre-project research and constraint discovery** before committing to scope, architecture, budget, or schedule—covering comparable benchmarks, legal/regulatory & security obligations, external lead times, and hidden assumptions.
 
@@ -37,6 +41,6 @@ Consult [references/research-checklist.md](references/research-checklist.md) and
 4. **Assumptions & Constraints Register (`ASM-01`, ...)** (separate Confirmed Constraints from Implicit Assumptions across scope, NFRs, tech, team, budget, ops; Section 4)
 
 **Steps:**
-1. **Ingest inputs:** Read designated files/briefs (prefer `md-analysis` MCP tools for large Markdown docs; report inaccessible paths), identifying goal, domain, jurisdiction, launch window, and decision questions.
+1. **Ingest inputs:** Read designated files/briefs (report inaccessible paths), identifying goal, domain, jurisdiction, launch window, and decision questions.
 2. **Research & challenge omissions:** Work through the 4 pillars with available read/search/web tools and probe unstated risks (migration, legacy integrations, audit trails, multi-tenancy, sandboxes, ops ownership, regional laws).
 3. **Output report:** Synthesize decision-ready findings prioritized by Go/No-Go, schedule, and cost impact using the 6-section report structure in [references/research-checklist.md](references/research-checklist.md) (localize headings to output language).

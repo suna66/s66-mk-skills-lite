@@ -249,11 +249,29 @@ def _plan_skills(
             if manifest is None or not stat.S_ISREG(manifest.st_mode):
                 continue
             found.add(bundle.name)
+            is_optional = src_dir == opt_dir
             for src_file in rule_gen.skill_files(bundle):
-                content = src_file.read_bytes()
+                raw_content = src_file.read_bytes()
+                is_manifest = src_file.parent == bundle and src_file.name == "SKILL.md"
                 rel = src_file.relative_to(src_dir)
                 for target in targets:
                     dest_base = _skill_base(scope, target, project_root, home)
+                    if is_manifest:
+                        if scope == "project":
+                            scripts_prefix = (
+                                dest_base.relative_to(project_root) / "_shared" / "scripts"
+                            ).as_posix()
+                        else:
+                            scripts_prefix = (dest_base / "_shared" / "scripts").as_posix()
+                        content = rule_gen.render_skill_manifest(
+                            raw_content,
+                            skill_name=bundle.name,
+                            target=target,
+                            shared_scripts_prefix=scripts_prefix,
+                            is_optional=is_optional,
+                        )
+                    else:
+                        content = raw_content
                     dest = dest_base / rel
                     _check_not_link(dest_base)
                     d_st = _check_not_link(dest)

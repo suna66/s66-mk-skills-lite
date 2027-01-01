@@ -2,9 +2,13 @@
 name: mk-audit
 description: >-
   Audit implementation completeness against user-designated specs or design docs, detecting missing features, divergences, and especially missing validation, authz, state-guard, boundary, and error checks. Standalone; outputs to chat by default. Use mk-review for PR diffs (実装漏れチェック, 仕様突合, バリデーション漏れ確認, 設計書チェック, 実装監査).
+license: MIT
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-audit (Standalone Optional Skill)
+# mk-audit
 
 Perform an evidence-backed **implementation completeness and defensive-guard audit** tracing every requirement, contract, and check rule in user-designated specs or design docs against actual code.
 
@@ -41,7 +45,7 @@ Read [references/audit-checklist.md](references/audit-checklist.md) before start
 
 ## Workflow
 
-1. **Resolve inputs:** Identify designated specs/design docs and target code directories (ask concisely if missing/ambiguous; report inaccessible paths). Prefer `md-analysis` MCP tools (`search_docs`, `get_section`, `analyze_docs`) for large Markdown specs.
+1. **Resolve inputs:** Identify designated specs/design docs and target code directories (ask concisely if missing/ambiguous; report inaccessible paths).
 2. **Build inventory:** Extract testable requirements, contracts, and explicit/implied check rules into `AUD-01`, `AUD-02`, ...
 3. **Trace code & tests (read-only):** Trace every entry point through validation, authz, domain logic, DB constraints, and error paths using `references/audit-checklist.md`.
 4. **Surface implicit guard gaps:** Even for high-level rules (e.g., "users can update own pending orders"), verify implied auth, ownership, state, validation, concurrency, and error checks, labeling `Spec-Explicit` vs `Implicit Guard Gap`.

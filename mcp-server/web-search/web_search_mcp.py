@@ -6,7 +6,6 @@
 #   "httpx>=0.27.0,<1",
 #   "trafilatura>=1.12.0,<3",
 #   "cachetools>=5.3.0,<7",
-#   "rank-bm25>=0.2.2,<1",
 # ]
 # ///
 """Compact web search and query-focused page reader for MCP (stdio)."""

@@ -1,10 +1,14 @@
 ---
 name: mk-design
 description: >-
-  Maintain docs/design/ as the single source of truth (external behavior, API/DB contracts, state transitions, permissions, AC, and brief Decisions) and emit a gitignored .chg/YYYYMMDD-<slug>.md change checklist for mk-implement. Never writes types/pseudocode or code; use mk-reverse first for undocumented codebases (設計仕様作成, 正本更新, AC転記, 変更チェックリスト作成).
+  Maintain docs/design/ as the single source of truth (external behavior, API/DB contracts, state transitions, permissions, AC, and brief Decisions) and emit a gitignored .chg/YYYYMMDD-<slug>.md change checklist for mk-implement. Use when designing new features or contract changes; never writes types/pseudocode or code; use mk-reverse first for undocumented codebases (設計仕様作成, 正本更新, AC転記, 変更チェックリスト作成).
+license: MIT
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-design (mk-devteam-lite)
+# mk-design
 
 Update `docs/design/`—the **only persistent specification/design SSOT**. Source code and automated tests own detailed design (module splits, types, algorithms).
 
@@ -59,7 +63,7 @@ Format for `.chg/YYYYMMDD-<slug>.md` (keep `source_spec:` and `target_design:` o
 
 ## Workflow
 
-1. **Read inputs:** Read the active request ticket (`docs/spec/<slug>.md` or external Issue)—or `docs/reverse/` drafts when bootstrapping an undocumented repo—and affected `docs/design/*.md` (when `md-analysis` MCP tools such as `search_docs`/`get_section` are available, prefer them over loading entire large Markdown files).
+1. **Read inputs:** Read the active request ticket (`docs/spec/<slug>.md` or external Issue)—or `docs/reverse/` drafts when bootstrapping an undocumented repo—and affected `docs/design/*.md`.
 2. **Propose updates (approval gate):** Present the proposed changes to `docs/design/`, affected contracts/AC, any rejected options to record in `## Decisions`, and open choices. When introducing a new project or artifact category not yet covered by `AGENTS.md` or an existing repo layout, include the target directory in the proposal using purpose-based defaults (`app/` for apps/REST APIs/services, `lib/` for libraries/packages/SDKs, `infra/` for IaC such as CDK/Terraform, `tools/` or `scripts/` for helper utilities; `<dir>/<name>/` if multiple units) rather than placing code directly at the repository root. When promoting from `docs/reverse/`, also surface unresolved `Q-*` / `CON-*` items and unapproved `Candidate Acceptance Criteria` for explicit human resolution before promotion. **Wait for user approval before editing authoritative `docs/design/` files.** Only when `AGENTS.md` explicitly authorizes fast-track design updates (or the user explicitly asks to apply directly) **and** the change has no DB, auth/security, public API, infra/cloud, breaking-contract, or `mk-reverse` promotion impact may you update directly and summarize the diff afterward.
 3. **Update SSOT & emit `.chg/` checklist:** After approval, overwrite affected sections in `docs/design/<feature>.md` (and `overview.md` if boundaries changed) so the document always reflects the latest state. Keep rejected options and constraints that still inform current design; update or remove a prior `## Decisions` entry only when it is fully superseded and no longer relevant. Absorb all AC from the request ticket (or approved `docs/reverse/` drafts). Unless the update is purely documenting existing behavior from `mk-reverse` (no code changes needed), write or update `.chg/YYYYMMDD-<slug>.md` listing each design change as `- [ ]` (preserving any existing `- [x]` items when updating the same day's file). In a Git repo, verify `.chg/` is ignored in `.gitignore` first—if missing, ask before appending `/.chg/` (if unapproved, output the checklist in chat instead of leaving unignored files).
 4. **Annotate ticket / cleanup reminder:** If an active `docs/spec/<slug>.md` exists, add/update `target_design:` (e.g., `docs/design/auth.md#mfa`; keep multiple paths on a single comma-separated line so hygiene checks can parse them) and leave the ticket in place for `mk-qa` / `mk-implement` / `mk-review`. If promoting from `docs/reverse/`, remind the user to approve deleting `docs/reverse/` once promotion is complete.

@@ -43,6 +43,8 @@ TOOL_NAME = "web_search"
 MAX_QUERY_CHARS = 2_000
 MAX_OUTPUT_TOKENS = 1_024
 MAX_CONCURRENT_REQUESTS = 2
+MAX_THINKING_BUDGET = 24_576
+VALID_THINKING_LEVELS = frozenset({"minimal", "low", "medium", "high"})
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 CLOUD_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 
@@ -68,6 +70,8 @@ class SearchConfig:
     api_key: str = field(default="", repr=False)
     project: str = ""
     location: str = ""
+    thinking_budget: int | None = None
+    thinking_level: str | None = None
 
 
 class SearchArgs(BaseModel):
@@ -146,6 +150,34 @@ def load_config() -> SearchConfig:
             "GOOGLE_SEARCH_HOST_RENDERS_SUGGESTIONS must be true or false."
         )
 
+    thinking_budget_raw = os.getenv("GOOGLE_SEARCH_THINKING_BUDGET", "").strip()
+    thinking_budget: int | None = None
+    if thinking_budget_raw:
+        try:
+            thinking_budget = int(thinking_budget_raw)
+        except ValueError:
+            raise ConfigError(
+                "GOOGLE_SEARCH_THINKING_BUDGET must be an integer."
+            ) from None
+        if not -1 <= thinking_budget <= MAX_THINKING_BUDGET:
+            raise ConfigError(
+                f"GOOGLE_SEARCH_THINKING_BUDGET must be between -1 and {MAX_THINKING_BUDGET}."
+            )
+
+    thinking_level_raw = os.getenv("GOOGLE_SEARCH_THINKING_LEVEL", "").strip().lower()
+    thinking_level: str | None = None
+    if thinking_level_raw:
+        if thinking_level_raw not in VALID_THINKING_LEVELS:
+            raise ConfigError(
+                "GOOGLE_SEARCH_THINKING_LEVEL must be minimal, low, medium, or high."
+            )
+        thinking_level = thinking_level_raw
+
+    if thinking_budget is not None and thinking_level is not None:
+        raise ConfigError(
+            "Set only one of GOOGLE_SEARCH_THINKING_BUDGET or GOOGLE_SEARCH_THINKING_LEVEL."
+        )
+
     adc = backend == "vertex_adc"
     return SearchConfig(
         backend=backend,
@@ -155,6 +187,8 @@ def load_config() -> SearchConfig:
         api_key="" if adc else required_env("GOOGLE_SEARCH_API_KEY"),
         project=required_env("GOOGLE_CLOUD_PROJECT") if adc else "",
         location=required_env("GOOGLE_CLOUD_LOCATION") if adc else "",
+        thinking_budget=thinking_budget,
+        thinking_level=thinking_level,
     )
 
 
@@ -391,12 +425,21 @@ def api_error_result(code: int | None) -> CallToolResult:
 
 
 async def generate(client, config: SearchConfig, query: str):
-    request_config = types.GenerateContentConfig(
-        candidate_count=1,
-        max_output_tokens=MAX_OUTPUT_TOKENS,
-        system_instruction=SYSTEM_INSTRUCTION,
-        tools=[types.Tool(google_search=types.GoogleSearch())],
-    )
+    config_kwargs: dict[str, object] = {
+        "candidate_count": 1,
+        "max_output_tokens": MAX_OUTPUT_TOKENS,
+        "system_instruction": SYSTEM_INSTRUCTION,
+        "tools": [types.Tool(google_search=types.GoogleSearch())],
+    }
+    if config.thinking_budget is not None:
+        config_kwargs["thinking_config"] = types.ThinkingConfig(
+            thinking_budget=config.thinking_budget
+        )
+    elif config.thinking_level is not None:
+        config_kwargs["thinking_config"] = types.ThinkingConfig(
+            thinking_level=config.thinking_level
+        )
+    request_config = types.GenerateContentConfig(**config_kwargs)
 
     # Keep HTTP calls and retry backoff within one time budget.
     # Do not resend timed-out requests: the server may have already processed them.

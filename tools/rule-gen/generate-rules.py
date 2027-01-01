@@ -15,6 +15,61 @@ FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 VALID_KEY = re.compile(r"^[a-z][a-z0-9_-]*$")
 SKILL_TARGETS = (Path('.github/skills'), Path('.agents/skills'))
 SHARED_SCRIPTS_REL = Path('_shared/scripts')
+CLAUDE_SKILL_EXTENSIONS: dict[str, dict[str, object]] = {
+    "mk-agents": {
+        "disable-model-invocation": True,
+        "argument-hint": "[overview / stack]",
+    },
+    "mk-spec": {"argument-hint": "[request or slug]"},
+    "mk-design": {"argument-hint": "[spec-path or feature]"},
+    "mk-implement": {"argument-hint": "[.chg or spec-path]"},
+    "mk-review": {
+        "context": "fork",
+        "argument-hint": "[git-range or .chg path]",
+    },
+    "mk-qa": {"argument-hint": "[feature or design-path]"},
+    "mk-tester": {"argument-hint": "[qa-doc-path]"},
+    "mk-fix": {"argument-hint": "[bug symptoms]"},
+    "mk-reverse": {
+        "context": "fork",
+        "argument-hint": "[initial|update|handoff]",
+    },
+    "mk-auto": {
+        "disable-model-invocation": True,
+        "argument-hint": "[request]",
+    },
+    "mk-issue": {
+        "disable-model-invocation": True,
+        "argument-hint": "[task|bug|requirement|release] [doc-path]",
+    },
+    "mk-docs": {
+        "disable-model-invocation": True,
+        "argument-hint": "[spec|design|ops|test-report] [scope]",
+    },
+    "mk-research": {
+        "disable-model-invocation": True,
+        "argument-hint": "[topic or brief-path]",
+    },
+    "mk-plan": {
+        "disable-model-invocation": True,
+        "argument-hint": "[estimate or brief-path]",
+    },
+    "mk-security": {
+        "context": "fork",
+        "disable-model-invocation": True,
+        "argument-hint": "[target-path]",
+    },
+    "mk-audit": {
+        "context": "fork",
+        "disable-model-invocation": True,
+        "argument-hint": "[spec-path] [code-path]",
+    },
+    "mk-optimize": {
+        "context": "fork",
+        "disable-model-invocation": True,
+        "argument-hint": "[target-dir]",
+    },
+}
 EXCLUDED_BUNDLE_DIRS = frozenset({
     '__pycache__',
     '.venv',
@@ -275,6 +330,65 @@ def plan_shared_script_copies(
     return actions
 
 
+def _target_name_from_skill_dir(target: Path) -> str:
+    first = target.parts[0] if target.parts else ""
+    if first == ".claude":
+        return "claude"
+    if first == ".github":
+        return "copilot"
+    return "antigravity"
+
+
+def render_skill_manifest(
+    content: bytes,
+    *,
+    skill_name: str,
+    target: str,
+    shared_scripts_prefix: str,
+    is_optional: bool = False,
+) -> bytes:
+    """Render SKILL.md for a specific agent target.
+
+    - Expands `../_shared/scripts/` to the target-resolved shared scripts path.
+    - Injects Claude Code frontmatter extensions only for `target == "claude"`,
+      keeping repository sources and other agent outputs strictly aligned with
+      the core agentskills.io specification.
+    """
+    text = content.decode("utf-8")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    prefix = shared_scripts_prefix.rstrip("/")
+    if prefix:
+        text = text.replace("../_shared/scripts/", f"{prefix}/")
+
+    if target == "claude":
+        extensions: dict[str, object] = dict(CLAUDE_SKILL_EXTENSIONS.get(skill_name, {}))
+        if is_optional and "disable-model-invocation" not in extensions:
+            extensions["disable-model-invocation"] = True
+        if extensions:
+            match = FRONTMATTER.match(text)
+            if match:
+                fm_body = match.group(1)
+                existing_keys = set(re.findall(r"^([a-zA-Z0-9_-]+):", fm_body, re.MULTILINE))
+                extra_lines: list[str] = []
+                for key, val in extensions.items():
+                    if key in existing_keys:
+                        continue
+                    if isinstance(val, bool):
+                        extra_lines.append(f"{key}: {'true' if val else 'false'}")
+                    elif key == "argument-hint":
+                        extra_lines.append(f"{key}: {yaml_quote(str(val))}")
+                    else:
+                        extra_lines.append(f"{key}: {val}")
+                if extra_lines:
+                    fm_block = match.group(0)
+                    closing_sep = f"{nl}---"
+                    idx = fm_block.rfind(closing_sep)
+                    if idx != -1:
+                        injected = nl + nl.join(extra_lines)
+                        text = fm_block[:idx] + injected + fm_block[idx:] + text[match.end():]
+    return text.encode("utf-8")
+
+
 def plan_skill_copies(
     source_root: Path,
     output_root: Path,
@@ -300,6 +414,7 @@ def plan_skill_copies(
             selected_set.add(name)
 
     targets = SKILL_TARGETS + ((Path('.claude/skills'),) if with_claude else ())
+    is_optional = source_subdir == 'optional-skills'
     actions: list[tuple[str, Path, bytes]] = []
     checked_directories = {output_root}
     found_bundles: set[str] = set()
@@ -316,8 +431,20 @@ def plan_skill_copies(
             raise RuleError(f"expected a regular skill manifest: {bundle / 'SKILL.md'}")
         found_bundles.add(bundle.name)
         for path in skill_files(bundle):
-            content = path.read_bytes()
+            raw_content = path.read_bytes()
+            is_manifest = path.parent == bundle and path.name == 'SKILL.md'
             for target in targets:
+                content = (
+                    render_skill_manifest(
+                        raw_content,
+                        skill_name=bundle.name,
+                        target=_target_name_from_skill_dir(target),
+                        shared_scripts_prefix=(target / SHARED_SCRIPTS_REL).as_posix(),
+                        is_optional=is_optional,
+                    )
+                    if is_manifest
+                    else raw_content
+                )
                 relative = target / path.relative_to(source)
                 for parent in reversed(relative.parents):
                     directory = output_root / parent

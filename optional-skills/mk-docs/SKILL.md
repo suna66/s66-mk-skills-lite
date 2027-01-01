@@ -2,9 +2,14 @@
 name: mk-docs
 description: >-
   Generate client-facing or handover deliverable documents (functional spec, basic/external design, operations handover, test report) as Markdown from docs/design/, source code, and QA evidence without modifying SSOT or code. Use mk-design for SSOT updates and mk-spec for internal change tickets (納品ドキュメント作成, 提出用仕様書, 提出用設計書, 納品物作成, 顧客向け資料作成).
+license: MIT
+compatibility: Optional python3 for _shared/scripts/repo_probe.py.
+metadata:
+  suite: mk-devteam-lite
+  tier: optional
 ---
 
-# mk-docs (mk-devteam-lite optional)
+# mk-docs
 
 Generate structured, client-facing or handover **deliverable documents** (Markdown) from existing project evidence (`docs/design/`, source code, configs, `docs/qa/`, and test summaries). Deliverables are **point-in-time derived snapshots**—`docs/design/` and source code remain the only authoritative SSOT.
 
@@ -38,7 +43,7 @@ Choose single-file vs multi-file layout based on **content scope and volume** fo
 ## Workflow
 
 1. **Clarify scope & audience:** Confirm document type(s), target scope (full system or specific feature), target audience (client stakeholder / vendor / ops team), output mode (chat or target directory/path; single vs split preference if any), language, and deliverable metadata (document version, target revision/tag if applicable). Ask concise questions only for blocking ambiguities.
-2. **Gather evidence (read-only):** When `../_shared/scripts/repo_probe.py` is available, run it read-only first (`python3 <path>/repo_probe.py --root .`) to inventory stacks, manifests, and `mk-devteam-lite` docs in one pass. Inspect `docs/design/` as primary specification context (when `md-analysis` MCP tools such as `search_docs`/`get_section`/`analyze_docs` are available, prefer them over loading entire large Markdown files) and verify concrete contracts/configuration against source code, manifests, migrations/schemas, `docs/qa/`, and explicitly provided test summaries. Note inspected vs uninspected areas and any `docs/design/` vs code discrepancies.
+2. **Gather evidence (read-only):** When `../_shared/scripts/repo_probe.py` is available, run it read-only first (`python3 <path>/repo_probe.py --root .`) to inventory stacks, manifests, and `mk-devteam-lite` docs in one pass. Inspect `docs/design/` as primary specification context and verify concrete contracts/configuration against source code, manifests, migrations/schemas, `docs/qa/`, and explicitly provided test summaries. Note inspected vs uninspected areas and any `docs/design/` vs code discrepancies.
 3. **Propose outline & split plan (approval gate for file writes):** When writing files, present the planned output path(s), single-vs-split rationale and file breakdown, section outline, evidence sources, `docs/design/` vs code conflicts, and `Needs confirmation` items, then wait for explicit user approval. (Skip the write gate only when outputting a draft directly in chat.)
 4. **Generate deliverable(s):** Follow the chosen template(s) (or user-specified format) with clear, audience-appropriate prose and consistent terminology. Use Mermaid diagrams only when they genuinely clarify architecture, data flows, or state transitions. Exclude internal-only ticket slugs (`docs/spec/*.md`) and raw debug noise unless explicitly requested.
 5. **Verify & report:** Check for leaked secrets/PII/internal URLs, fabricated facts, broken internal links, and unintended edits outside the output path. Report generated file(s), evidence coverage, redacted items, unresolved `Needs confirmation` items, and any `docs/design/` gaps (recommend `mk-design` to update the SSOT). Remind the user that deliverables are snapshots (archive externally or remove from the repo after submission if the project avoids keeping derived docs in Git).

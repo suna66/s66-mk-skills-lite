@@ -1,10 +1,15 @@
 ---
 name: mk-tester
 description: >-
-  Execute existing docs/qa/<feature>.md cases against live Web UI or HTTP APIs, isolating detailed logs/screenshots in gitignored .runner/ and outputting only a concise summary in chat or PR comment (Web/APIテスト実行, E2E動作確認, QA実行).
+  Execute existing docs/qa/<feature>.md cases against live Web UI or HTTP APIs, isolating detailed logs/screenshots in gitignored .runner/ and outputting only a concise summary in chat or PR comment. Use when running live E2E or API QA verification (Web/APIテスト実行, E2E動作確認, QA実行).
+license: MIT
+compatibility: Requires an approved browser/Playwright or HTTP client tool for live UI/API checks.
+metadata:
+  suite: mk-devteam-lite
+  tier: core
 ---
 
-# mk-tester (mk-devteam-lite)
+# mk-tester
 
 Execute existing `docs/qa/<feature>.md` cases in the current session. **Do not create `docs/qa/executions/` files or persistent automated test suites.**
 
