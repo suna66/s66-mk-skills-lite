@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Interactive installer/updater for s66-mk-skills-lite (Skills, Rules, MCP).
+"""Interactive installer/updater for s66-mk-skills-lite (Skills, Rules, MCP, Hooks).
 
 Supports Windows, Linux, and macOS via `uv` with zero third-party dependencies.
-Reuses `tools/rule-gen/generate-rules.py` and `tools/mcp-gen/generate-mcp.py`.
+Reuses `tools/rule-gen/generate-rules.py`, `tools/mcp-gen/generate-mcp.py`,
+and `tools/hook-gen/generate-hooks.py`.
 """
 from __future__ import annotations
 
@@ -24,11 +25,12 @@ TARGET_LABELS = {
     "antigravity": "Google Antigravity",
     "claude": "Claude Code",
 }
-COMPONENTS = ("rules", "skills", "mcp")
+COMPONENTS = ("rules", "skills", "mcp", "hooks")
 COMPONENT_LABELS = {
     "rules": "Rules",
     "skills": "Skills",
     "mcp": "MCP servers",
+    "hooks": "Hooks (opt-in guardrails)",
 }
 
 
@@ -62,6 +64,13 @@ def _load_generators(repo_root: Path) -> tuple[ModuleType, ModuleType]:
         repo_root / "tools" / "mcp-gen" / "generate-mcp.py",
     )
     return rule_gen, mcp_gen
+
+
+def _load_hook_generator(repo_root: Path) -> ModuleType:
+    return _load_tool_module(
+        "s66_hook_gen",
+        repo_root / "tools" / "hook-gen" / "generate-hooks.py",
+    )
 
 
 def _check_not_link(path: Path) -> os.stat_result | None:
@@ -397,6 +406,21 @@ def _plan_mcp(
     return actions
 
 
+def _plan_hooks(
+    hook_gen: ModuleType,
+    repo_root: Path,
+    scope: str,
+    targets: list[str],
+    project_root: Path,
+    home: Path,
+) -> list[tuple[str, Path, bytes | None]]:
+    try:
+        planned = hook_gen.plan_hooks(repo_root, scope, targets, project_root, home)
+    except Exception as exc:  # HookGenError or filesystem errors
+        raise InstallerError(str(exc)) from exc
+    return [(action, path, content) for action, path, content in planned]
+
+
 def _deduplicate_actions(
     actions: list[tuple[str, Path, bytes | None]],
 ) -> list[tuple[str, Path, bytes | None]]:
@@ -608,6 +632,7 @@ def _prompt_checkbox(
     options: list[tuple[str, str]],
     *,
     default_selected: bool = False,
+    default_selected_keys: set[str] | None = None,
     allow_empty: bool = True,
     empty_label: str = "none",
     key_reader: Callable[[], str] | None = None,
@@ -623,7 +648,12 @@ def _prompt_checkbox(
 
     reader = key_reader or _read_checkbox_key
     cursor = 0
-    selected: set[int] = set(range(len(options))) if default_selected else set()
+    if default_selected_keys is not None:
+        selected: set[int] = {
+            idx for idx, (key, _) in enumerate(options) if key in default_selected_keys
+        }
+    else:
+        selected = set(range(len(options))) if default_selected else set()
     notice = ""
 
     print(f"\n{title}")
@@ -689,6 +719,7 @@ def _interactive_wizard(repo_root: Path, mcp_gen: ModuleType) -> dict[str, objec
         "3. Components to install/update:",
         [(k, COMPONENT_LABELS[k]) for k in COMPONENTS],
         default_selected=True,
+        default_selected_keys={"rules", "skills", "mcp"},
         allow_empty=False,
     )
 
@@ -742,7 +773,7 @@ def run(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--component",
         action="append",
-        help="Component(s): rules, skills, mcp, or all (repeatable/comma-separated)",
+        help="Component(s): rules, skills, mcp, hooks, or all (repeatable/comma-separated)",
     )
     parser.add_argument(
         "--skills-mode",
@@ -842,6 +873,11 @@ def run(argv: list[str] | None = None) -> int:
                     home,
                     selected_mcps=selected_mcps,
                 )
+            )
+        if "hooks" in components:
+            hook_gen = _load_hook_generator(repo_root)
+            actions.extend(
+                _plan_hooks(hook_gen, repo_root, scope, targets, output_root, home)
             )
 
         actions = _deduplicate_actions(actions)

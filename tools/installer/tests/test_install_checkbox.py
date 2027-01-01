@@ -176,6 +176,47 @@ class CheckboxSelectionTests(unittest.TestCase):
         self.assertEqual(chosen, ["mk-auto"])
         pm.assert_called_once()
 
+    def test_components_checkbox_leaves_hooks_unchecked_by_default(self) -> None:
+        keys = iter(["ENTER"])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            chosen = installer._prompt_checkbox(
+                "3. Components to install/update:",
+                [(k, installer.COMPONENT_LABELS[k]) for k in installer.COMPONENTS],
+                default_selected=True,
+                default_selected_keys={"rules", "skills", "mcp"},
+                allow_empty=False,
+                key_reader=lambda: next(keys),
+            )
+        self.assertEqual(chosen, ["rules", "skills", "mcp"])
+        self.assertNotIn("hooks", chosen)
+
+    def test_non_interactive_component_hooks_installs_and_checks_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            with redirect_stdout(io.StringIO()):
+                rc = installer.run([
+                    "--scope", "project",
+                    "-o", str(proj),
+                    "--target", "copilot,antigravity,claude",
+                    "--component", "hooks",
+                ])
+            self.assertEqual(rc, 0)
+            self.assertTrue((proj / ".github/hooks/mk-hooks.json").is_file())
+            self.assertTrue((proj / ".agents/hooks.json").is_file())
+            self.assertTrue((proj / ".claude/settings.json").is_file())
+
+            with redirect_stdout(io.StringIO()):
+                rc_check = installer.run([
+                    "--scope", "project",
+                    "-o", str(proj),
+                    "--target", "copilot,antigravity,claude",
+                    "--component", "hooks",
+                    "--check",
+                ])
+            self.assertEqual(rc_check, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

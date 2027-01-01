@@ -1,0 +1,9 @@
+[project]
+name = "s66-hook-gen"
+version = "0.1.0"
+description = "Install mk-devteam-lite PreToolUse guardrail hooks for Copilot, Antigravity, and Claude Code"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false
