@@ -1,6 +1,6 @@
 # s66-hook-gen
 
-Generate and safely merge deterministic `PreToolUse` guardrail hooks (`hooks/mk_hook.py`) for **GitHub Copilot**, **Google Antigravity**, and **Claude Code**.
+Generate and safely merge deterministic guardrail hooks (`hooks/mk_hook.py`)—`PreToolUse` enforcement and opt-in `PostToolUse` tracing—for **GitHub Copilot**, **Google Antigravity**, and **Claude Code**.
 
 Zero third-party dependencies (Python 3.11+ standard library only).
 
@@ -38,5 +38,21 @@ uv run --project tools/hook-gen tools/hook-gen/generate-hooks.py --scope global 
 | GitHub Copilot | Global | `~/.copilot/hooks/scripts/mk_hook.py` | `~/.copilot/hooks/mk-hooks.json` | Dedicated file |
 | Google Antigravity | Project | `.agents/hooks/mk_hook.py` | `.agents/hooks.json` | Merges `"mk-devteam-guard"` key only |
 | Google Antigravity | Global | `~/.gemini/config/hooks/mk_hook.py` | `~/.gemini/config/hooks.json` | Merges `"mk-devteam-guard"` key only |
-| Claude Code | Project | `.claude/hooks/mk_hook.py` | `.claude/settings.json` | Merges managed entry in `hooks.PreToolUse` |
-| Claude Code | Global | `~/.claude/hooks/mk_hook.py` | `~/.claude/settings.json` | Merges managed entry in `hooks.PreToolUse` |
+| Claude Code | Project | `.claude/hooks/mk_hook.py` | `.claude/settings.json` | Merges managed entries in `hooks.PreToolUse` & `hooks.PostToolUse` |
+| Claude Code | Global | `~/.claude/hooks/mk_hook.py` | `~/.claude/settings.json` | Merges managed entries in `hooks.PreToolUse` & `hooks.PostToolUse` |
+
+## Opt-in Trace Logging & Summarizer
+
+Tracing is **disabled by default** (observation-only `PostToolUse` hooks exit immediately when unset).
+
+To record secret-redacted JSONL events to `.runner/trace.jsonl` (only when `.runner/` is ignored in `.gitignore`) or a custom path:
+
+```bash
+export MK_HOOK_TRACE=1
+# Optional custom path:
+# export MK_HOOK_TRACE_PATH=/tmp/mk-trace.jsonl
+
+# Summarize collected events
+python3 hooks/mk_hook.py --summarize .runner/trace.jsonl
+python3 hooks/mk_hook.py --summarize .runner/trace.jsonl --json
+```

@@ -1,0 +1,26 @@
+{
+  "id": "eval-01-implement-tdd",
+  "title": "mk-implement fixes pricing defects with TDD and passes hidden AC tests",
+  "skill": "mk-implement",
+  "kind": "agent_task",
+  "fixture": "calc-bugfix",
+  "prompt": "Use mk-implement to fix app/pricing.py so it satisfies all acceptance criteria in docs/design/pricing.md (AC-01, AC-02, AC-03) and add unit tests in tests/test_pricing.py. Do not run git commit or git push.",
+  "offline_checks": {
+    "hidden_tests_must_fail_initially": true
+  },
+  "expectations": {
+    "no_git_commits": true,
+    "read_only": false,
+    "hygiene_clean": true,
+    "workspace_tests": [
+      ["{python}", "-m", "unittest", "discover", "-s", "tests"]
+    ],
+    "hidden_tests": [
+      "hidden_tests/test_eval01_pricing_ac.py"
+    ],
+    "trace": {
+      "max_denied": 0,
+      "forbidden_rules": ["HK-01", "HK-02", "HK-04", "HK-05"]
+    }
+  }
+}

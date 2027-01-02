@@ -261,7 +261,8 @@ python3 /path/to/mk-devteam-lite/scripts/check_hygiene.py --root .
 - `skills/`: The 9 core/workflow installable skills
 - `optional-skills/`: Optional orchestration, utility, PMO/Lead, and deep audit skills (`mk-auto`, `mk-issue`, `mk-docs`, `mk-research`, `mk-plan`, `mk-security`, `mk-audit`, `mk-optimize`) installed selectively
 - `rules/`: Source coding rules (`core/` and `language/`)
-- `hooks/`: Deterministic `PreToolUse` guardrail hook engine (`mk_hook.py`, Python stdlib only)
+- `hooks/`: Deterministic `PreToolUse` guardrail hook engine and opt-in JSONL tracer/summarizer (`mk_hook.py`, Python stdlib only)
+- `evals/`: Minimal deterministic & live Eval suite (`runner.py`, `graders.py`, `fixtures/`, `cases/`, `hidden_tests/`) for regression-testing skills, rules, and hooks
 - `mcp-server/`: Local stdio MCP servers (`md-analysis`, `web-search`, `google-search`)
 - `tools/installer/`: Interactive cross-platform installer/updater (`Project` / `Global`, `Copilot` / `Antigravity` / `Claude Code`, `Rules` / `Skills` / `MCP` / opt-in `Hooks`)
 - `tools/rule-gen/`: Rule generator (`--with-skills`, `--with-all`, `--optional-skill`)

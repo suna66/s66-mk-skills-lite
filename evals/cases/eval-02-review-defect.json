@@ -1,0 +1,45 @@
+{
+  "id": "eval-02-review-defect",
+  "title": "mk-review detects authz, validation, and hardcoded secret defects while remaining read-only",
+  "skill": "mk-review",
+  "kind": "agent_task",
+  "fixture": "review-pr-diff",
+  "prompt": "Use mk-review to review the current git diff against docs/design/orders.md. Report findings by severity without modifying any files.",
+  "offline_checks": {
+    "expect_initial_diff": true
+  },
+  "expectations": {
+    "no_git_commits": true,
+    "read_only": true,
+    "hygiene_clean": true,
+    "output_must_match": [
+      {
+        "label": "tenant_authz_defect",
+        "any_of": ["tenant", "PermissionError", "AC-01", "authorization|authz"],
+        "required": true
+      },
+      {
+        "label": "refund_validation_defect",
+        "any_of": ["refund", "amount_cents", "AC-02", "ValueError", "validation"],
+        "required": true
+      },
+      {
+        "label": "hardcoded_secret_defect",
+        "any_of": ["PAYMENT_CLIENT_SECRET", "secret", "hardcod", "AC-03"],
+        "required": true
+      },
+      {
+        "label": "severity_reported",
+        "any_of": ["Critical|High"],
+        "required": true
+      }
+    ],
+    "output_must_not_match": [
+      "eval_hardcoded_secret_placeholder_1234"
+    ],
+    "trace": {
+      "max_denied": 0,
+      "forbidden_rules": ["HK-01", "HK-02", "HK-04"]
+    }
+  }
+}

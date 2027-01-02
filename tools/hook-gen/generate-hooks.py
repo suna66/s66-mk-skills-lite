@@ -114,12 +114,12 @@ def hook_destinations(
 def _build_copilot_config(scope: str, script_dest: Path, project_root: Path) -> dict[str, object]:
     if scope == "project":
         rel_posix = script_dest.relative_to(project_root).as_posix()
-        bash_cmd = f"python3 {rel_posix} --agent copilot"
-        ps_cmd = f"python {rel_posix} --agent copilot"
+        bash_base = f"python3 {rel_posix} --agent copilot"
+        ps_base = f"python {rel_posix} --agent copilot"
     else:
         abs_posix = script_dest.resolve().as_posix()
-        bash_cmd = f'python3 "{abs_posix}" --agent copilot'
-        ps_cmd = f'python "{script_dest.resolve()}" --agent copilot'
+        bash_base = f'python3 "{abs_posix}" --agent copilot'
+        ps_base = f'python "{script_dest.resolve()}" --agent copilot'
 
     return {
         "version": 1,
@@ -127,12 +127,21 @@ def _build_copilot_config(scope: str, script_dest: Path, project_root: Path) -> 
             "preToolUse": [
                 {
                     "type": "command",
-                    "bash": bash_cmd,
-                    "powershell": ps_cmd,
+                    "bash": f"{bash_base} --event pre-tool-use",
+                    "powershell": f"{ps_base} --event pre-tool-use",
                     "cwd": ".",
                     "timeoutSec": 5,
                 }
-            ]
+            ],
+            "postToolUse": [
+                {
+                    "type": "command",
+                    "bash": f"{bash_base} --event post-tool-use",
+                    "powershell": f"{ps_base} --event post-tool-use",
+                    "cwd": ".",
+                    "timeoutSec": 5,
+                }
+            ],
         },
     }
 
@@ -146,20 +155,32 @@ def _build_antigravity_entry() -> dict[str, object]:
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "python3 ./hooks/mk_hook.py --agent antigravity",
+                        "command": "python3 ./hooks/mk_hook.py --agent antigravity --event pre-tool-use",
                         "timeout": 5,
                     }
                 ],
             }
-        ]
+        ],
+        "PostToolUse": [
+            {
+                "matcher": ANTIGRAVITY_TOOL_MATCHER,
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "python3 ./hooks/mk_hook.py --agent antigravity --event post-tool-use",
+                        "timeout": 5,
+                    }
+                ],
+            }
+        ],
     }
 
 
-def _build_claude_pre_tool_entry(scope: str, script_dest: Path) -> dict[str, object]:
+def _build_claude_tool_entry(scope: str, script_dest: Path, event_flag: str) -> dict[str, object]:
     if scope == "project":
-        cmd = 'python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/mk_hook.py --agent claude'
+        cmd = f'python3 "$CLAUDE_PROJECT_DIR"/.claude/hooks/mk_hook.py --agent claude --event {event_flag}'
     else:
-        cmd = f'python3 "{script_dest.resolve().as_posix()}" --agent claude'
+        cmd = f'python3 "{script_dest.resolve().as_posix()}" --agent claude --event {event_flag}'
     return {
         "matcher": CLAUDE_TOOL_MATCHER,
         "hooks": [
@@ -233,28 +254,32 @@ def _plan_target_config(
         else:
             raise HookGenError(f"existing `hooks` key must be a JSON object: {config_dest}")
 
-        pre_list_obj = hooks_dict.get("PreToolUse")
-        if pre_list_obj is None:
-            pre_list: list[object] = []
-        elif isinstance(pre_list_obj, list):
-            pre_list = list(pre_list_obj)
-        else:
-            raise HookGenError(f"existing `hooks.PreToolUse` key must be a JSON array: {config_dest}")
+        for event_name, event_flag in (
+            ("PreToolUse", "pre-tool-use"),
+            ("PostToolUse", "post-tool-use"),
+        ):
+            ev_list_obj = hooks_dict.get(event_name)
+            if ev_list_obj is None:
+                ev_list: list[object] = []
+            elif isinstance(ev_list_obj, list):
+                ev_list = list(ev_list_obj)
+            else:
+                raise HookGenError(f"existing `hooks.{event_name}` key must be a JSON array: {config_dest}")
 
-        managed_entry = _build_claude_pre_tool_entry(scope, script_dest)
-        updated_list: list[object] = []
-        replaced = False
-        for item in pre_list:
-            if _is_managed_claude_entry(item):
-                if not replaced:
-                    updated_list.append(managed_entry)
-                    replaced = True
-                continue
-            updated_list.append(item)
-        if not replaced:
-            updated_list.append(managed_entry)
+            managed_entry = _build_claude_tool_entry(scope, script_dest, event_flag)
+            updated_list: list[object] = []
+            replaced = False
+            for item in ev_list:
+                if _is_managed_claude_entry(item):
+                    if not replaced:
+                        updated_list.append(managed_entry)
+                        replaced = True
+                    continue
+                updated_list.append(item)
+            if not replaced:
+                updated_list.append(managed_entry)
+            hooks_dict[event_name] = updated_list
 
-        hooks_dict["PreToolUse"] = updated_list
         existing_doc["hooks"] = hooks_dict
         content = (json.dumps(existing_doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         if existing_bytes is None:

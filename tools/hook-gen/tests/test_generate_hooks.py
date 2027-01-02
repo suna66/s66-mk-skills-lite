@@ -104,6 +104,8 @@ class GenerateHooksTests(unittest.TestCase):
             ag_loaded = json.loads(ag_cfg.read_text(encoding="utf-8"))
             self.assertIn("my-lint", ag_loaded)
             self.assertIn("mk-devteam-guard", ag_loaded)
+            self.assertIn("PreToolUse", ag_loaded["mk-devteam-guard"])
+            self.assertIn("PostToolUse", ag_loaded["mk-devteam-guard"])
 
             cl_loaded = json.loads(cl_cfg.read_text(encoding="utf-8"))
             self.assertEqual(cl_loaded["permissions"], {"allow": ["Read"]})
@@ -112,6 +114,9 @@ class GenerateHooksTests(unittest.TestCase):
             self.assertEqual(len(pre_entries), 2)
             self.assertEqual(pre_entries[0]["hooks"][0]["command"], "./custom.sh")
             self.assertIn("mk_hook.py --agent claude", pre_entries[1]["hooks"][0]["command"])
+            post_entries = cl_loaded["hooks"]["PostToolUse"]
+            self.assertEqual(len(post_entries), 1)
+            self.assertIn("--event post-tool-use", post_entries[0]["hooks"][0]["command"])
 
             # Re-running does not duplicate Claude managed entry
             with redirect_stdout(io.StringIO()):

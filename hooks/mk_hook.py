@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic PreToolUse guardrail hook engine for mk-devteam-lite.
+"""Deterministic guardrail hook engine and opt-in tracer for mk-devteam-lite.
 
 Supports GitHub Copilot, Google Antigravity, and Claude Code via thin I/O
-adapters around a shared, read-only, Python 3.11+ standard-library policy engine.
+adapters around a shared, Python 3.11+ standard-library policy engine.
 
-Rules enforced:
+Rules enforced (PreToolUse):
 - HK-01 (deny): Sensitive file access (.env*, private keys, *.tfstate*, etc.)
 - HK-02 (deny): Destructive shell commands (git push --force, git reset --hard,
                 git clean -f, dangerous rm -rf targets, curl|sh, etc.)
@@ -14,21 +14,45 @@ Rules enforced:
                 docs/review/, docs/issues/, docs/qa/executions/)
 - HK-05 (deny): Writes to .runner/, .chg/, or .s66-agent-report.md when not
                 ignored by .gitignore in a Git-managed project
+
+Opt-in observability (Step 2):
+- Set MK_HOOK_TRACE=1 (or MK_HOOK_TRACE_PATH=<file>) to append secret-redacted
+  JSONL trace records for PreToolUse / PostToolUse / Stop events.
+- Default output `.runner/trace.jsonl` writes only when `.runner/` is gitignored
+  (or outside Git repos). Disabled by default with near-zero overhead.
+- Run `python3 mk_hook.py --summarize <trace.jsonl> [--json]` to aggregate metrics.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import re
 import shlex
+import stat
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 AGENTS = ("copilot", "antigravity", "claude")
+HOOK_EVENTS = ("pre-tool-use", "post-tool-use", "stop")
+MAX_TRACE_TARGET_LEN = 200
+MAX_TRACE_BYTES = 5 * 1024 * 1024
+
+TRACE_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)(authorization\s*[:=]\s*(?:bearer|basic|token)\s+)[^\s\"']+"), r"\1<REDACTED>"),
+    (re.compile(r"(?i)((?:api[_-]?key|access[_-]?token|secret[_-]?key|password|passwd|client[_-]?secret)\s*[:=]\s*['\"]?)[^\s'\",;]+"), r"\1<REDACTED>"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "<REDACTED_GH_TOKEN>"),
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"), "<REDACTED_API_KEY>"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<REDACTED_AWS_KEY>"),
+    (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "<REDACTED_PRIVATE_KEY>"),
+    (re.compile(r"(?:/Users/|/home/)[^/\s]+/"), "<USER_HOME>/"),
+    (re.compile(r"(?i)[A-Z]:\\Users\\[^\\\s]+\\"), r"<USER_HOME>\\"),
+)
 
 # ---------------------------------------------------------------------------
 # Policy constants (aligned with scripts/pack_diff.py & scripts/check_hygiene.py)
@@ -981,28 +1005,323 @@ def format_output(agent: str, result: PolicyDecision) -> dict[str, Any]:
     return {}
 
 
-def process_json_text(agent: str, raw_stdin: str) -> dict[str, Any]:
+def process_json_text(
+    agent: str,
+    raw_stdin: str,
+    *,
+    hook_event: str = "pre-tool-use",
+) -> dict[str, Any]:
+    trace_on = is_tracing_enabled()
+    # Fast path for observation-only events when tracing is disabled
+    if hook_event in {"post-tool-use", "stop"} and not trace_on:
+        return {}
+
     text = raw_stdin.strip()
     if not text:
-        return format_output(agent, ALLOW)
+        return format_output(agent, ALLOW) if hook_event == "pre-tool-use" else {}
     try:
         payload = json.loads(text)
     except json.JSONDecodeError:
-        return format_output(agent, ALLOW)
+        return format_output(agent, ALLOW) if hook_event == "pre-tool-use" else {}
     if not isinstance(payload, dict):
-        return format_output(agent, ALLOW)
+        return format_output(agent, ALLOW) if hook_event == "pre-tool-use" else {}
+
     event = parse_stdin_payload(agent, payload)
-    decision = evaluate_event(event)
-    return format_output(agent, decision)
+    repo_root = find_repo_root(event.cwd)
+    session_id = _extract_session_id(payload)
+
+    if hook_event == "pre-tool-use":
+        decision = evaluate_event(event)
+        if trace_on:
+            _maybe_write_trace(
+                repo_root,
+                {
+                    "ts": _utc_now_iso(),
+                    "session_id": session_id,
+                    "agent": agent,
+                    "event": "pre_tool_use",
+                    "tool_name": event.tool_name,
+                    "tool_kind": event.tool_kind,
+                    "decision": decision.decision,
+                    "rule_id": decision.rule_id,
+                    "target": _build_trace_target(event),
+                    "error": False,
+                },
+            )
+        return format_output(agent, decision)
+
+    if hook_event == "post-tool-use":
+        _maybe_write_trace(
+            repo_root,
+            {
+                "ts": _utc_now_iso(),
+                "session_id": session_id,
+                "agent": agent,
+                "event": "post_tool_use",
+                "tool_name": event.tool_name,
+                "tool_kind": event.tool_kind,
+                "decision": None,
+                "rule_id": None,
+                "target": _build_trace_target(event),
+                "error": _extract_post_error(payload),
+            },
+        )
+        return {}
+
+    if hook_event == "stop":
+        stop_reason = str(payload.get("terminationReason") or payload.get("reason") or "")
+        _maybe_write_trace(
+            repo_root,
+            {
+                "ts": _utc_now_iso(),
+                "session_id": session_id,
+                "agent": agent,
+                "event": "stop",
+                "tool_name": "",
+                "tool_kind": "lifecycle",
+                "decision": None,
+                "rule_id": None,
+                "target": sanitize_trace_target(stop_reason),
+                "error": bool(payload.get("error")),
+            },
+        )
+        return {}
+
+    return {}
+
+
+# ---------------------------------------------------------------------------
+# Opt-in JSONL tracing & summarizer (Step 2)
+# ---------------------------------------------------------------------------
+
+
+def is_tracing_enabled() -> bool:
+    flag = os.environ.get("MK_HOOK_TRACE", "").strip().lower()
+    if flag in {"1", "true", "yes", "on"}:
+        return True
+    return bool(os.environ.get("MK_HOOK_TRACE_PATH", "").strip())
+
+
+def _utc_now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _extract_session_id(payload: dict[str, Any]) -> str:
+    for key in ("conversationId", "session_id", "sessionId"):
+        val = payload.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()[:64]
+    return ""
+
+
+def _extract_post_error(payload: dict[str, Any]) -> bool:
+    if payload.get("error") or payload.get("is_error"):
+        return True
+    resp = payload.get("tool_response")
+    if isinstance(resp, dict) and (resp.get("is_error") or resp.get("error")):
+        return True
+    return False
+
+
+def sanitize_trace_target(raw: str, max_len: int = MAX_TRACE_TARGET_LEN) -> str:
+    if not raw:
+        return ""
+    cleaned = strip_heredoc_bodies(raw)
+    for pat, repl in TRACE_SECRET_PATTERNS:
+        cleaned = pat.sub(repl, cleaned)
+    cleaned = re.sub(r"[\r\n\t]+", " ", cleaned).strip()
+    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    if len(cleaned) > max_len:
+        cleaned = cleaned[: max_len - 3].rstrip() + "..."
+    return cleaned
+
+
+def _build_trace_target(event: NormalizedEvent) -> str:
+    if event.command:
+        return sanitize_trace_target(event.command)
+    if event.paths:
+        return sanitize_trace_target(", ".join(event.paths))
+    return ""
+
+
+def _is_link(path: Path) -> bool:
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return False
+    return bool(
+        stat.S_ISLNK(st.st_mode)
+        or (getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+    )
+
+
+def resolve_trace_path(repo_root: Path) -> Path | None:
+    custom = os.environ.get("MK_HOOK_TRACE_PATH", "").strip()
+    if custom:
+        candidate = Path(custom).expanduser()
+        if not candidate.is_absolute():
+            candidate = (repo_root / candidate).resolve()
+        # If targeting inside repo_root/.runner, still enforce .gitignore safety.
+        try:
+            rel = candidate.relative_to(repo_root.resolve()).as_posix()
+            if check_unignored_ephemeral(rel, repo_root) is not None:
+                return None
+        except ValueError:
+            pass
+        return candidate
+
+    if check_unignored_ephemeral(".runner/trace.jsonl", repo_root) is not None:
+        return None
+    return repo_root / ".runner" / "trace.jsonl"
+
+
+def _maybe_write_trace(repo_root: Path, record: dict[str, Any]) -> bool:
+    trace_path = resolve_trace_path(repo_root)
+    if trace_path is None:
+        return False
+    try:
+        if _is_link(trace_path) or _is_link(trace_path.parent):
+            return False
+        trace_path.parent.mkdir(parents=True, exist_ok=True)
+        if trace_path.exists():
+            st = trace_path.lstat()
+            if not stat.S_ISREG(st.st_mode) or st.st_size >= MAX_TRACE_BYTES:
+                return False
+        line = json.dumps(record, ensure_ascii=False) + "\n"
+        with trace_path.open("a", encoding="utf-8") as fh:
+            fh.write(line)
+        return True
+    except OSError:
+        return False
+
+
+def _parse_iso_ts(raw: str) -> dt.datetime | None:
+    if not raw:
+        return None
+    try:
+        return dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def summarize_trace(trace_path: Path) -> dict[str, Any]:
+    by_event: Counter[str] = Counter()
+    by_agent: Counter[str] = Counter()
+    by_tool_kind: Counter[str] = Counter()
+    by_decision: Counter[str] = Counter()
+    by_rule_id: Counter[str] = Counter()
+    error_count = 0
+    malformed_lines = 0
+    total_events = 0
+    first_dt: dt.datetime | None = None
+    last_dt: dt.datetime | None = None
+    first_ts = ""
+    last_ts = ""
+
+    if trace_path.is_file() and not _is_link(trace_path):
+        for raw_line in trace_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                malformed_lines += 1
+                continue
+            if not isinstance(rec, dict):
+                malformed_lines += 1
+                continue
+            total_events += 1
+            ev = str(rec.get("event") or "unknown")
+            by_event[ev] += 1
+            ag = str(rec.get("agent") or "unknown")
+            by_agent[ag] += 1
+            tk = str(rec.get("tool_kind") or "unknown")
+            by_tool_kind[tk] += 1
+            dec = rec.get("decision")
+            if isinstance(dec, str) and dec:
+                by_decision[dec] += 1
+            rid = rec.get("rule_id")
+            if isinstance(rid, str) and rid:
+                by_rule_id[rid] += 1
+            if rec.get("error"):
+                error_count += 1
+            ts_str = str(rec.get("ts") or "")
+            parsed_ts = _parse_iso_ts(ts_str)
+            if parsed_ts is not None:
+                if first_dt is None or parsed_ts < first_dt:
+                    first_dt = parsed_ts
+                    first_ts = ts_str
+                if last_dt is None or parsed_ts > last_dt:
+                    last_dt = parsed_ts
+                    last_ts = ts_str
+
+    duration_s = round((last_dt - first_dt).total_seconds(), 2) if (first_dt and last_dt) else 0.0
+    return {
+        "trace_path": trace_path.as_posix(),
+        "total_events": total_events,
+        "by_event": dict(sorted(by_event.items())),
+        "by_agent": dict(sorted(by_agent.items())),
+        "by_tool_kind": dict(sorted(by_tool_kind.items())),
+        "by_decision": dict(sorted(by_decision.items())),
+        "by_rule_id": dict(sorted(by_rule_id.items())),
+        "error_count": error_count,
+        "malformed_lines": malformed_lines,
+        "first_ts": first_ts,
+        "last_ts": last_ts,
+        "duration_s": duration_s,
+    }
+
+
+def format_summary_text(summary: dict[str, Any]) -> str:
+    lines = [
+        f"Trace summary: {summary['trace_path']}",
+        f"- Events: {summary['total_events']} (errors: {summary['error_count']}, malformed: {summary['malformed_lines']})",
+        f"- Duration: {summary['duration_s']}s ({summary['first_ts'] or '-'} .. {summary['last_ts'] or '-'})",
+        f"- By event: {summary['by_event']}",
+        f"- By tool_kind: {summary['by_tool_kind']}",
+        f"- By decision: {summary['by_decision']}",
+        f"- By rule_id: {summary['by_rule_id']}",
+    ]
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="mk-devteam-lite PreToolUse guardrail hook")
-    parser.add_argument("--agent", choices=AGENTS, required=True, help="Target AI coding agent")
+    parser = argparse.ArgumentParser(description="mk-devteam-lite guardrail hook and opt-in tracer")
+    parser.add_argument("--agent", choices=AGENTS, help="Target AI coding agent")
+    parser.add_argument(
+        "--event",
+        choices=HOOK_EVENTS,
+        default="pre-tool-use",
+        help="Hook lifecycle event (default: pre-tool-use)",
+    )
+    parser.add_argument(
+        "--summarize",
+        type=Path,
+        default=None,
+        metavar="TRACE_JSONL",
+        help="Summarize a JSONL trace file and exit",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit summary as JSON (used with --summarize)",
+    )
     args = parser.parse_args(argv)
 
+    if args.summarize is not None:
+        summary = summarize_trace(args.summarize)
+        if args.json:
+            sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+        else:
+            sys.stdout.write(format_summary_text(summary) + "\n")
+        return 0
+
+    if not args.agent:
+        parser.error("--agent is required unless --summarize is specified")
+
     raw_stdin = sys.stdin.read()
-    output = process_json_text(args.agent, raw_stdin)
+    output = process_json_text(args.agent, raw_stdin, hook_event=args.event)
     sys.stdout.write(json.dumps(output, ensure_ascii=False) + "\n")
     return 0
 

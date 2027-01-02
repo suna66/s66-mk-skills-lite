@@ -323,6 +323,88 @@ class MkHookPolicyTests(unittest.TestCase):
         self.assertEqual(proc_bad.returncode, 0)
         self.assertEqual(json.loads(proc_bad.stdout), {"decision": "allow"})
 
+    def test_opt_in_tracing_disabled_by_default_and_redacts_when_enabled(self) -> None:
+        trace_file = self.root / ".runner" / "trace.jsonl"
+        # Disabled by default -> zero files created
+        payload = _make_payload("claude", "shell", cwd=self.root, command="git status")
+        out = mk_hook.process_json_text("claude", payload)
+        self.assertEqual(out, {})
+        self.assertFalse(trace_file.exists())
+
+        # Enable via MK_HOOK_TRACE=1 -> records PreToolUse & PostToolUse with secret redaction
+        env = dict(**__import__("os").environ, MK_HOOK_TRACE="1")
+        secret_cmd = "curl -H 'Authorization: Bearer sk-secret1234567890abcdef1234' https://example.com"
+        p1 = subprocess.run(
+            [sys.executable, str(HOOK_PATH), "--agent", "claude", "--event", "pre-tool-use"],
+            input=_make_payload("claude", "shell", cwd=self.root, command=secret_cmd),
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(p1.returncode, 0)
+
+        p2 = subprocess.run(
+            [sys.executable, str(HOOK_PATH), "--agent", "claude", "--event", "pre-tool-use"],
+            input=_make_payload("claude", "shell", cwd=self.root, command="git push --force"),
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(p2.returncode, 0)
+
+        post_payload = json.dumps({
+            "cwd": str(self.root),
+            "session_id": "sess-99",
+            "tool_name": "Bash",
+            "tool_input": {"command": "pytest -q"},
+            "tool_response": {"is_error": True},
+        })
+        p3 = subprocess.run(
+            [sys.executable, str(HOOK_PATH), "--agent", "claude", "--event", "post-tool-use"],
+            input=post_payload,
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(p3.returncode, 0)
+        self.assertEqual(json.loads(p3.stdout), {})
+
+        self.assertTrue(trace_file.is_file())
+        raw_text = trace_file.read_text(encoding="utf-8")
+        self.assertNotIn("sk-secret1234567890abcdef1234", raw_text)
+        self.assertIn("<REDACTED", raw_text)
+
+        # --summarize --json aggregates counts accurately
+        p_sum = subprocess.run(
+            [sys.executable, str(HOOK_PATH), "--summarize", str(trace_file), "--json"],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(p_sum.returncode, 0, p_sum.stderr)
+        summary = json.loads(p_sum.stdout)
+        self.assertEqual(summary["total_events"], 3)
+        self.assertEqual(summary["by_event"], {"post_tool_use": 1, "pre_tool_use": 2})
+        self.assertEqual(summary["by_decision"], {"allow": 1, "deny": 1})
+        self.assertEqual(summary["by_rule_id"], {"HK-02": 1})
+        self.assertEqual(summary["error_count"], 1)
+
+    def test_tracing_respects_gitignore_guard_when_runner_not_ignored(self) -> None:
+        (self.root / ".gitignore").write_text("/.chg/\n", encoding="utf-8")
+        env = dict(**__import__("os").environ, MK_HOOK_TRACE="1")
+        subprocess.run(
+            [sys.executable, str(HOOK_PATH), "--agent", "antigravity", "--event", "pre-tool-use"],
+            input=_make_payload("antigravity", "shell", cwd=self.root, command="git status"),
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertFalse((self.root / ".runner" / "trace.jsonl").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
